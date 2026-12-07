@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Thurby 75</title>
+<meta name="claude:search" content="A family habit-challenge tracker for a 75-day program. Each person checks off daily habits like movement, reading, nutrition, water and steps, and the family sees everyone's progress on a shared board. It includes 30-minute workout plans with a built-in interval timer, bi-weekly check-ins with rewards, and a weekly journal. Similar to a 75 Hard challenge app or a family chore chart.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a family scoreboard, upbeat and plain
+   IDEA: the fridge tracker turned into a pocket app
+   PICTURE: today's progress ring and the 75-day grids
+   COLOUR and TYPE: ink navy, sunny yellow, cool greys; Bricolage display, Inter body (matches the approved poster and mockups)
+   LAYOUT: one phone column, sticky header with who's logging, tab bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#F2F4F9,#0E1626);--card:light-dark(#FFFFFF,#18233B);--ink:light-dark(#14213D,#EEF1F7);--sub:light-dark(#4A5672,#AEB8CF);--line:light-dark(#E3E8F2,#26324D);--soft:light-dark(#EEF1F7,#212D48);--acc:#FFB703;--accInk:#14213D;--dark:light-dark(#14213D,#0A1120);--onDark:#FFFFFF;--warn:light-dark(#FFF4D6,#3A3220)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.disp{font-family:'Bricolage Grotesque',Inter,sans-serif;font-weight:800;line-height:1.05;margin:0}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.topin{max-width:560px;margin:0 auto;padding:10px 16px;display:flex;flex-direction:column;gap:8px}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand h1{font-size:22px}.brand h1 span{background:var(--acc);color:var(--accInk);border-radius:8px;padding:0 6px}
+.sync{font-size:12px;font-weight:600;color:var(--sub);display:flex;align-items:center;gap:6px}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--sub)}.sync.ok i{background:#2FA84F}.sync.bad i{background:#E5484D}
+.who{display:flex;gap:6px;overflow-x:auto}
+.chip{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);font-weight:700;font-size:14px}
+.chip[aria-pressed=true]{background:var(--dark);color:var(--onDark);border-color:var(--dark)}
+</style>
+<header class="top"><div class="topin">
+<div class="brand"><h1>Thurby <span>75</span></h1><div id="sync" class="sync"><i></i><span>Connecting</span></div></div>
+<div class="who" id="who" role="group" aria-label="Who is logging"></div>
+</div></header>
+
+<style>
+main{max-width:560px;margin:0 auto;padding:16px 16px 110px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border-radius:18px;padding:14px 16px}
+.row{display:flex;align-items:center;gap:12px}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--sub)}
+.muted{color:var(--sub);font-size:13px}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:none;background:var(--dark);color:var(--onDark);font-weight:700;font-size:15px}
+.btn.y{background:var(--acc);color:var(--accInk)}.btn.o{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.banner{background:var(--warn);border-radius:14px;padding:10px 14px;font-size:14px}
+.ring{position:relative;width:88px;height:88px;flex:none}.ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 22px 'Bricolage Grotesque',sans-serif}
+.daynav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.daynav button{width:44px;height:44px;border-radius:12px;border:none;background:var(--card);font-size:20px;font-weight:800}
+.hab{display:flex;flex-direction:column;gap:8px}
+.ico{width:40px;height:40px;flex:none;border-radius:12px;background:var(--soft);display:flex;align-items:center;justify-content:center}
+.ico.on{background:var(--acc)}.ico svg{stroke:var(--ink)}.ico.on svg{stroke:var(--accInk)}
+.tick{width:46px;height:46px;flex:none;border-radius:50%;border:2px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center;padding:0}
+.tick svg{stroke:var(--line)}.tick[aria-pressed=true]{background:var(--dark);border-color:var(--dark)}.tick[aria-pressed=true] svg{stroke:#fff}
+.bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.bar>i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.mini{min-height:40px;padding:0 12px;border-radius:10px;border:none;background:var(--soft);font-weight:700;font-size:14px}
+.num{width:96px;min-height:40px;border-radius:10px;border:2px solid var(--line);background:var(--card);padding:0 10px;font-size:16px}
+.tag{font-size:11px;font-weight:700;background:var(--soft);border-radius:6px;padding:2px 6px}
+</style>
+<main id="view" aria-live="polite"><p class="muted">Loading…</p></main>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line)}
+.tabs div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 4px 14px}
+.tabs a{min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:var(--sub);text-decoration:none}
+.tabs a[aria-current=page]{color:var(--ink);font-weight:800}.tabs svg{stroke:currentColor}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw}
+.toast.on{opacity:1}
+</style>
+<nav class="tabs" aria-label="Main"><div id="tabs"></div></nav>
+<div class="toast" id="toast" role="status"></div>
+
+<style>
+.grid75{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:3px}
+.grid75 span{aspect-ratio:1;border-radius:4px;background:var(--soft);font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;color:var(--accInk)}
+.grid75 .done{background:var(--acc)}.grid75 .rest{background:var(--acc);opacity:.6}.grid75 .sick{background:var(--line);color:var(--ink)}
+.grid75 .missed{background:var(--soft);box-shadow:inset 0 0 0 1.5px #E5484D}.grid75 .today{box-shadow:inset 0 0 0 2px var(--ink)}.grid75 .cp{outline:2px dotted var(--sub);outline-offset:-1px}
+.dots{display:flex;gap:4px}.dots i{flex:1;height:6px;border-radius:3px;background:var(--soft)}.dots i.on{background:var(--ink)}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.week a{background:var(--card);border-radius:10px;padding:6px 2px;text-align:center;text-decoration:none;font-size:9px;font-weight:600;line-height:1.15;min-height:44px}
+.week a b{display:block;font-size:11px}.week a.now{background:var(--acc);color:var(--accInk)}
+.lib{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lib a{background:var(--card);border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;text-decoration:none;min-height:56px}
+.lib small{display:block;font-size:11px;color:var(--sub)}
+.move{display:flex;gap:12px;align-items:center;padding-top:8px;border-top:1px solid var(--line)}
+.move .n{width:28px;height:28px;flex:none;border-radius:50%;background:var(--acc);color:var(--accInk);font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700}
+.field input,.field textarea{border-radius:10px;border:1.5px solid var(--line);background:var(--card);padding:10px 12px;font-size:16px;font-weight:400}
+.field textarea{resize:vertical;min-height:84px}
+.cps{display:flex;gap:6px;overflow-x:auto}
+.cps button{flex:none;min-height:44px;padding:4px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-size:12px;font-weight:700;line-height:1.2}
+.cps button[aria-pressed=true]{background:var(--dark);color:#fff;border-color:var(--dark)}
+.sb{display:flex;align-items:center;gap:10px;font-size:14px}.sb b{width:60px}.sb .bar{flex:1;height:10px}.sb span{width:64px;text-align:right;font-size:12px;font-weight:700}
+.timer{position:fixed;inset:0;z-index:20;background:#14213D;color:#fff;display:flex;justify-content:center;overflow:auto}
+.timer .in{width:100%;max-width:480px;padding:20px 22px 30px;display:flex;flex-direction:column;gap:18px}
+.timer .big{font:800 clamp(56px,18vw,76px)/1 'Bricolage Grotesque',sans-serif}
+.timer .bar{background:#2B3754}
+</style>
+
+<script>
+/* Firebase hook: firebase-shim.js fills this in after sign-in. The app reads data through claude.use("db") and claude.use("user"). */
+window.__fb = new Promise(r => { window.__fbReady = r; });
+window.claude = { use: n => window.__fb.then(m => m[n] || null) };
+</script>
+<script type="module" src="firebase-shim.js"></script>
+<script>
+{
+const START = new Date(2026, 11, 7), DAYS = 75;
+const PEOPLE = [{id:'dad',name:'Dad'},{id:'mom',name:'Mom'},{id:'halsey',name:'Halsey'},{id:'hattie',name:'Hattie'}];
+const GOALS = {dad:100, mom:80, halsey:64, hattie:64};
+const STEPS = 8000;
+const CPS = [
+  {day:14,label:'Check-in 1',reward:'Winner picks movie night'},
+  {day:28,label:'Check-in 2',reward:'New gear: bottle, book or socks'},
+  {day:42,label:'Halfway',reward:'Halsey picks an adventure'},
+  {day:56,label:'Check-in 4',reward:'Dad picks an adventure'},
+  {day:70,label:'Check-in 5',reward:'Dinner out, Mom picks'},
+  {day:75,label:'Finish line',reward:'Mom and Dad choose the big family reward'}];
+const CHEERS = ['Keep going, team!','Water break, everybody.','Proud of this crew.','Steps after dinner?','We finish together.'];
+const W = [
+ {id:'backbi',name:'Back & Biceps',grp:'Strength',gear:'Dumbbells, or a backpack loaded with books',warm:'Jumping jacks, arm circles, cat-cow, towel pull-aparts. About a minute each.',rounds:3,rest:60,moves:[['Bent-over row','× 12','Flat back, pull elbows to hips'],['Single-arm row','× 10 each side','One hand on a chair or bench'],['Superman hold','30 sec','Lift arms and legs, squeeze your back'],['Biceps curl','× 12','Elbows pinned to your sides'],['Hammer curl','× 10','Thumbs up, slow on the way down']],cool:"Child's pose, doorway lat stretch, wall biceps stretch. Hold each 30 sec, twice.",kids:'Same moves with water jugs or a light backpack. Stop a set when form gets sloppy.'},
+ {id:'chesttri',name:'Chest & Triceps',grp:'Strength',gear:'Dumbbells and a sturdy chair',warm:'Arm circles, jumping jacks, wall push-ups, shoulder rolls.',rounds:3,rest:60,moves:[['Push-up','× 10','Knees down is fine. Lower until your chest is a fist from the floor'],['Floor press','× 12','On your back, press the dumbbells straight up'],['Chair dip','× 10','Hands on the chair edge, elbows point back'],['Floor fly','× 12','Soft elbows, open wide, squeeze to close'],['Overhead triceps extension','× 12','One dumbbell, both hands, elbows by your ears']],cool:'Doorway chest stretch, overhead triceps stretch, cross-body shoulder stretch.',kids:'Incline push-ups with hands on the couch. Dips with feet close to the chair.'},
+ {id:'shoulders',name:'Shoulders',grp:'Strength',gear:'Light dumbbells or water bottles',warm:'Arm circles, towel pull-aparts, jumping jacks, wall slides.',rounds:3,rest:60,moves:[['Overhead press','× 10','Ribs down, press straight up'],['Lateral raise','× 12','Lead with your elbows, stop at shoulder height'],['Front raise','× 10','Alternate arms, no swinging'],['Reverse fly','× 12','Hinge forward, squeeze your shoulder blades'],['Pike push-up','× 8','Hips high, lower your head toward the floor']],cool:'Cross-body shoulder stretch, thread the needle, slow neck rolls.',kids:'Use water bottles. Pike push-ups with knees bent.'},
+ {id:'legs',name:'Legs',grp:'Strength',gear:'Bodyweight, plus a dumbbell if you have one',warm:'Marching high knees, leg swings, bodyweight squats, hip circles.',rounds:3,rest:60,moves:[['Goblet squat','× 15','Hold one weight at your chest and sit back'],['Reverse lunge','× 10 each leg','Step back, back knee hovers over the floor'],['Glute bridge','× 15','Drive through your heels, squeeze at the top'],['Step-up','× 10 each leg','Sturdy step or the bottom stair'],['Wall sit','40 sec','Thighs level with the floor if you can']],cool:'Quad stretch, hamstring stretch, figure-four, calf stretch against a wall.',kids:'Bodyweight only. Shallow lunges are fine.'},
+ {id:'cardio',name:'Cardio intervals',grp:'Cardio',gear:'No equipment',warm:'March in place, jumping jacks, butt kicks, big arm swings.',rounds:4,rest:60,moves:[['High knees','Go hard','Drive your knees up, quick feet'],['Squat jump','Go hard','Soft landings. Air squats work too'],['Mountain climber','Go hard','Hands under shoulders, hips low'],['Skater','Go hard','Leap side to side and touch the floor'],['Plank jack','Go hard','Jump your feet wide and back in']],cool:'Walk it out, then hamstring, quad and calf stretches.',kids:'Same moves at their own pace. Low-impact versions count.'},
+ {id:'incline',name:'Incline walk',grp:'Cardio',gear:'Treadmill, or the steepest hill nearby',warm:'Easy flat walk.',rounds:1,rest:0,moves:[['Brisk walk, 3% incline','5 min','Hands off the rails'],['Brisk walk, 6% incline','5 min','Short steps, tall posture'],['Brisk walk, 9% incline','5 min','Breathing hard but still able to talk'],['Brisk walk, 12% incline','5 min','Slow the speed before raising the incline']],cool:'Flat slow walk, then calf and hamstring stretches.',kids:'Outside version works for everyone: walk up and down a hill together.'},
+ {id:'stretch',name:'Stretching',grp:'Recovery',gear:'A mat or carpet',warm:'Easy walk or march in place.',rounds:1,rest:0,moves:[['Standing forward fold','2 min','Bend your knees as much as you need'],['Low lunge','1 min each side','Sink your hips forward'],['Pigeon pose','1 min each side','Square hips, breathe slow'],['Butterfly','2 min','Soles together, tall spine'],['Seated twist','1 min each side','Turn from the middle of your back'],['Cat-cow','2 min','Move with your breath'],['Doorway chest stretch','2 min','Forearms on the frame, lean in'],['Figure-four','1 min each side','On your back, ankle over knee'],['Towel hamstring stretch','1 min each side','Leg straight, pull gently'],["Child's pose",'2 min','Arms long, forehead down']],cool:'Lie flat, eyes closed, slow breathing.',kids:'Same routine. Make it a family floor session.'},
+ {id:'mobility',name:'Mobility',grp:'Recovery',gear:'A mat',warm:'March in place, arm circles, hip circles.',rounds:2,rest:60,moves:[["World's greatest stretch",'Alternate sides','Lunge, elbow to instep, rotate up'],['90/90 hip switch','Slow reps','Sit tall, rotate your knees side to side'],['Deep squat hold','Hold','Heels down, elbows press knees out'],['Open book','Alternate sides','Lie on your side and open the top arm'],['Ankle rock','Alternate sides','Knee over toes, heel stays down'],['Shoulder circles','Slow','Biggest circle you can control'],['Glute bridge march','Alternate legs','Keep your hips level'],['Bird dog','Alternate sides','Opposite arm and leg, slow']],cool:"Child's pose, figure-four, then a minute of slow breathing.",kids:'Same moves. A smaller range is fine.'}];
+const PLAN = {1:'cardio',2:'backbi',3:'incline',4:'chesttri',5:'legs',6:'shoulders',0:'stretch'};
+const SHORT = {cardio:'Cardio',backbi:'Back Bis',incline:'Incline walk',chesttri:'Chest Tris',legs:'Legs',shoulders:'Shoulders',stretch:'Stretch'};
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const dayDate = n => { const d = new Date(START); d.setDate(d.getDate() + n - 1); return d; };
+const fmt = (d, o) => d.toLocaleDateString('en-US', o || {weekday:'short', month:'short', day:'numeric'});
+const realToday = () => { const t = new Date(); return Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - START) / 864e5) + 1; };
+const todayN = () => Math.max(1, Math.min(DAYS, realToday()));
+const weekOf = n => Math.floor((n - 1) / 7) + 1;
+const pname = id => (PEOPLE.find(p => p.id === id) || {name:'Someone'}).name;
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+const S = { logs:{}, jdone:{}, checkins:{}, settings:{}, cheer:null, journal:{}, person: lsGet('t75-person') || 'dad', day: todayN(), cp: null, readOnly:false, local:false };
+if (!PEOPLE.some(p => p.id === S.person)) S.person = 'dad';
+let db = null, uid = null, dbKnown = false, loaded = false, deferred = false;
+
+const goal = pid => Number((S.settings.water || {})[pid]) || GOALS[pid];
+const getLog = (pid, n) => S.logs[pid + '_d' + n] || {};
+function status(pid, n) {
+  if (n > realToday()) return 'future';
+  const L = getLog(pid, n);
+  if (L.sick) return 'sick';
+  const ok = (L.move || L.rest) && L.read && L.fuel && (Number(L.water) || 0) >= goal(pid) && (Number(L.steps) || 0) >= STEPS;
+  if (ok) return L.rest ? 'rest' : 'done';
+  return n === realToday() ? 'today' : 'missed';
+}
+const doneCount = (pid, n) => { const L = getLog(pid, n); return [L.move || L.rest, L.read, L.fuel, (Number(L.water)||0) >= goal(pid), (Number(L.steps)||0) >= STEPS].filter(Boolean).length; };
+const countDone = (pid, a, b) => { let c = 0; for (let n = a; n <= b; n++) if (['done','rest'].includes(status(pid, n))) c++; return c; };
+const countSick = (pid, a, b) => { let c = 0; for (let n = a; n <= b; n++) if (getLog(pid, n).sick) c++; return c; };
+const restUsed = (pid, n) => { const w = weekOf(n); for (let d = (w-1)*7+1; d <= Math.min(w*7, DAYS); d++) if (d !== n && getLog(pid, d).rest) return true; return false; };
+const streak = pid => { let c = 0, n = Math.min(realToday(), DAYS); if (status(pid, n) === 'today') n--; for (; n >= 1; n--) { const s = status(pid, n); if (s === 'done' || s === 'rest') c++; else if (s === 'sick') continue; else break; } return c; };
+
+/* saving: one write at a time per document */
+const Q = {};
+function save(path, data) {
+  if (S.local || (dbKnown && !db)) { persistLocal(); return; }
+  const e = Q[path] || (Q[path] = {busy:false, next:null});
+  e.next = data; if (!e.busy) flush(path);
+}
+async function flush(path) {
+  const e = Q[path]; e.busy = true;
+  while (e.next) {
+    const d = e.next; e.next = null;
+    await dbP;
+    if (!db) { persistLocal(); break; }
+    try { await db.doc(path).set(d); }
+    catch (err) {
+      if (err && err.code === 'unavailable') { await new Promise(r => setTimeout(r, 800 + Math.random() * 800)); try { await db.doc(path).set(d); continue; } catch (e2) {} }
+      if (err && err.code === 'invalid_argument') { S.readOnly = true; render(); }
+      toast(err && err.code === 'quota_exceeded' ? 'Storage is full. Nothing new can be saved.' : 'That change did not save. Try again.');
+    }
+  }
+  e.busy = false;
+}
+function persistLocal() { lsSet('t75-local', JSON.stringify({logs:S.logs, jdone:S.jdone, checkins:S.checkins, settings:S.settings, journal:S.journal})); }
+function setLog(pid, n, patch) {
+  if (S.readOnly) { toast('You can view but not change this tracker.'); return; }
+  const key = pid + '_d' + n;
+  const L = Object.assign({}, getLog(pid, n), patch, {pid, day:n});
+  S.logs[key] = L; save('logs/' + key, L); render();
+}
+let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+function setSync(state, text) { const s = $('sync'); s.className = 'sync ' + state; s.lastElementChild.textContent = text; }
+
+/* icons */
+const IC = {
+ move:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', read:'<path d="M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2zM22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7z"/>',
+ fuel:'<path d="M12 7c-2-2-6-1.5-6.5 3S7 21 9.5 21c1.2 0 1.5-.7 2.5-.7s1.3.7 2.5.7C17 21 19 14.5 18.5 10S14 5 12 7zM12 7c0-2 1-4 3-4"/>',
+ water:'<path d="M12 2.5S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2.5 12 2.5z"/>', steps:'<path d="M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0zM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0z"/>',
+ journal:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', today:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
+ workouts:'<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>', family:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.4 0 4.1 1.6 4.5 4"/>',
+ leaf:'<path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7"/>',
+ checkin:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>' };
+const svg = (k, s = 22, w = 2.1) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
+const TICK = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+/* routing */
+const TABS = [['today','Today'],['workouts','Workouts'],['family','Family'],['checkin','Check-in'],['journal','Journal']];
+const route = () => { const h = location.hash.slice(1); return h || 'today'; };
+
+function renderChrome() {
+  $('who').innerHTML = PEOPLE.map(p => `<button class="chip" data-act="person" data-id="${p.id}" aria-pressed="${p.id === S.person}">${p.name}</button>`).join('');
+  const r = route(), base = r.startsWith('workout') ? 'workouts' : r;
+  $('tabs').innerHTML = TABS.map(([k, l]) => `<a href="#${k}"${k === base ? ' aria-current="page"' : ''}>${svg(k === 'checkin' ? 'checkin' : k, 24, k === base ? 2.3 : 2)}${l}</a>`).join('');
+}
+function render() {
+  const v = $('view'), a = document.activeElement;
+  if (a && v.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) { deferred = true; renderChrome(); return; }
+  deferred = false; renderChrome();
+  const r = route();
+  let html;
+  if (realToday() < 1) html = vBefore();
+  else if (r === 'workouts') html = vWorkouts();
+  else if (r.startsWith('workout-')) html = vWorkout(r.slice(8));
+  else if (r === 'family') html = vFamily();
+  else if (r === 'checkin') html = vCheckin();
+  else if (r === 'journal') html = vJournal();
+  else html = vToday();
+  const ro = S.readOnly ? '<div class="banner">You can view this tracker but not change it. Ask Dad to add your Google account to the family list.</div>' : '';
+  const lc = S.local ? '<div class="banner">Not connected, so changes stay on this device only.</div>' : '';
+  v.innerHTML = ro + lc + html;
+}
+function vBefore() { return `<div class="card"><h2 style="font-size:28px">Starts ${esc(fmt(START))}</h2><p class="muted">Day 1 unlocks then.</p></div>`; }
+
+/* TODAY */
+function vToday() {
+  const p = S.person, n = Math.min(S.day, todayN()), L = getLog(p, n), g = goal(p), dc = doneCount(p, n);
+  const water = Number(L.water) || 0, steps = Number(L.steps) || 0, isToday = n === realToday();
+  const c = 2 * Math.PI * 36, dash = (c * dc / 5).toFixed(1) + ' ' + c.toFixed(1);
+  const jd = !!S.jdone[p + '_w' + weekOf(n)];
+  const wk = W.find(x => x.id === PLAN[dayDate(n).getDay()]);
+  const st = L.sick ? 'Sick day. The clock is paused.' : dc === 5 ? 'All five done. Day ' + n + ' counts.' : (5 - dc) + ' to go' + (isToday ? ' before bed' : '');
+  const row = (k, label, detail, on, extra = '', act = '') => `<div class="card hab"><div class="row"><span class="ico${on ? ' on' : ''}">${svg(k)}</span><span style="flex:1"><b style="font-size:15px">${label}</b><br><span class="muted">${detail}</span></span>${extra}${act}</div></div>`;
+  const tick = (field, on, label) => `<button class="tick" data-act="toggle" data-f="${field}" aria-pressed="${!!on}" aria-label="${label}">${TICK}</button>`;
+  let body;
+  if (L.sick) body = `<div class="banner"><b>${esc(pname(p))} is out sick on Day ${n}.</b> No habits needed today. The day is skipped, so nothing resets.</div><button class="btn o" data-act="sick">Not sick after all</button>`;
+  else body = [
+    row('move', L.rest ? 'Rest day' : 'Move 30+ min', L.rest ? 'Workout skipped. The other four still count.' : esc(L.moveNote || 'Any 30 minutes counts'), L.move || L.rest, '', L.rest ? '' : tick('move', L.move, 'Move done')),
+    L.rest || L.move ? '' : `<a class="card row" href="#workout-${wk.id}" style="text-decoration:none;padding:10px 16px"><span class="muted" style="flex:1">Stuck? Today's plan is <b style="color:var(--ink)">${esc(wk.name)}</b></span><span class="tag">Open</span></a>`,
+    row('read', 'Read 5+ min', 'Books, comics, read-alouds', L.read, '', tick('read', L.read, 'Reading done')),
+    row('fuel', 'Fuel plan', 'Protein and produce every meal', L.fuel, '', tick('fuel', L.fuel, 'Fuel plan done')),
+    `<div class="card hab"><div class="row"><span class="ico${water >= g ? ' on' : ''}">${svg('water')}</span><span style="flex:1"><b style="font-size:15px">Water</b><br><span class="muted">${water} of ${g} oz</span></span><button class="mini" data-act="water" data-d="-8" aria-label="Remove 8 ounces">−8</button><button class="btn" data-act="water" data-d="8">+8 oz</button></div><div class="bar"><i style="width:${Math.min(100, water / g * 100)}%"></i></div></div>`,
+    `<div class="card hab"><div class="row"><span class="ico${steps >= STEPS ? ' on' : ''}">${svg('steps')}</span><span style="flex:1"><b style="font-size:15px">8,000 steps</b><br><label class="muted" for="steps">Steps so far</label></span><input class="num" id="steps" type="number" inputmode="numeric" min="0" step="100" data-act="steps" value="${steps || ''}" placeholder="0"></div><div class="bar"><i style="width:${Math.min(100, steps / 80)}%"></i></div></div>`,
+    `<a class="card row" href="#journal" style="text-decoration:none"><span class="ico${jd ? ' on' : ''}">${svg('journal')}</span><span style="flex:1"><b style="font-size:15px">Weekly journal</b><br><span class="muted">${jd ? 'Done for week ' + weekOf(n) : 'Due Sunday'}</span></span><span class="tag">${jd ? 'Done' : 'Open'}</span></a>`,
+    `<div class="row" style="gap:8px"><button class="btn o" style="flex:1" data-act="rest" aria-pressed="${!!L.rest}" ${!L.rest && restUsed(p, n) ? 'disabled' : ''}>${L.rest ? 'Undo rest day' : restUsed(p, n) ? 'Rest day used this week' : 'Use rest day'}</button><button class="btn o" style="flex:1" data-act="sick">Sick today</button></div>`
+  ].join('');
+  return `<div class="daynav"><button data-act="day" data-d="-1" aria-label="Previous day" ${n <= 1 ? 'disabled' : ''}>‹</button><span style="text-align:center"><span class="muted">${esc(pname(p))} · ${esc(fmt(dayDate(n)))}${isToday ? '' : ' (catching up)'}</span></span><button data-act="day" data-d="1" aria-label="Next day" ${n >= todayN() ? 'disabled' : ''}>›</button></div>
+  <div class="row" style="justify-content:space-between"><div><h2 style="font-size:40px">Day ${n} <span style="font-size:20px;color:var(--sub)">of 75</span></h2><p class="muted" style="margin:4px 0 0">${st}</p></div>
+  <div class="ring"><svg role="img" aria-label="${dc} of 5 daily habits done" width="88" height="88" viewBox="0 0 88 88"><circle cx="44" cy="44" r="36" fill="none" stroke="var(--soft)" stroke-width="10"/><circle cx="44" cy="44" r="36" fill="none" stroke="var(--acc)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${dash}" transform="rotate(-90 44 44)"/></svg><b>${dc}/5</b></div></div>${body}`;
+}
+
+/* WORKOUTS */
+function vWorkouts() {
+  const dow = new Date().getDay(), wk = W.find(x => x.id === PLAN[dow]);
+  const days = [1,2,3,4,5,6,0], L = 'SMTWTFS';
+  const groups = ['Strength','Cardio','Recovery'].map(gn => `<div style="display:flex;flex-direction:column;gap:6px"><span class="lbl">${gn.toUpperCase()}</span><div class="lib">${W.filter(x => x.grp === gn).map(x => `<a href="#workout-${x.id}"><span class="ico">${svg(gn === 'Strength' ? 'workouts' : gn === 'Cardio' ? 'move' : 'leaf', 18)}</span><span><b style="font-size:14px">${esc(x.name)}</b><small>30 min · ${esc(x.gear.split(',')[0])}</small></span></a>`).join('')}</div></div>`).join('');
+  return `<div><h2 style="font-size:34px">Workouts</h2><p class="muted" style="margin:4px 0 0">Stuck? Pick one and press start. Every plan is 30 minutes: 5 warm-up, 20 work, 5 cool-down.</p></div>
+  <div class="card" style="background:var(--dark);color:#fff"><span class="lbl" style="color:#C9D1E2">TODAY'S PLAN · ${esc(fmt(new Date(), {weekday:'long'}).toUpperCase())}</span><div class="row" style="justify-content:space-between;margin-top:6px"><span><span class="disp" style="font-size:26px">${esc(wk.name)}</span><br><span style="font-size:13px;color:#DDE3EF">${esc(wk.gear)}</span></span><a class="btn y" style="display:flex;align-items:center;text-decoration:none" href="#workout-${wk.id}">Open</a></div></div>
+  <div class="week">${days.map(d => `<a href="#workout-${PLAN[d]}" class="${d === dow ? 'now' : ''}"><b>${L[d]}</b>${esc(SHORT[PLAN[d]])}</a>`).join('')}</div>${groups}
+  <p class="muted">Mobility works any day as an extra, or as a light pick on your rest day.</p>`;
+}
+function plan(w) {
+  const per = Math.round((1200 - (w.rounds - 1) * w.rest) / (w.moves.length * w.rounds));
+  const seg = [{t:'Warm-up', name:'Warm-up', note:w.warm, secs:300}];
+  for (let r = 1; r <= w.rounds; r++) {
+    w.moves.forEach((m, i) => seg.push({t:w.rounds > 1 ? 'Round ' + r + ' of ' + w.rounds : 'Main set', name:m[0], note:m[1] + ' · ' + m[2], secs:per, k:i + 1, of:w.moves.length}));
+    if (r < w.rounds && w.rest) seg.push({t:'Rest', name:'Rest', note:'Water, breathe, shake it out', secs:w.rest});
+  }
+  seg.push({t:'Cool-down', name:'Cool-down', note:w.cool, secs:300});
+  return {seg, per};
+}
+function vWorkout(id) {
+  const w = W.find(x => x.id === id); if (!w) return vWorkouts();
+  const {per} = plan(w);
+  return `<a href="#workouts" class="muted" style="font-weight:700;text-decoration:none;min-height:32px;display:flex;align-items:center">‹ Workouts</a>
+  <div><h2 style="font-size:34px">${esc(w.name)}</h2><p class="muted" style="margin:4px 0 0">30 min · ${esc(w.gear)}</p></div>
+  <div class="card"><div class="row" style="justify-content:space-between"><b>Warm-up</b><span class="lbl">5 MIN</span></div><p class="muted" style="margin:4px 0 0">${esc(w.warm)}</p></div>
+  <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between"><b>${w.rounds > 1 ? 'Circuit · ' + w.rounds + ' rounds' : 'Main set'}</b><span class="lbl">20 MIN</span></div><span class="muted" style="margin-top:-6px">${per} sec per move${w.rest ? ' · ' + w.rest + ' sec rest between rounds' : ''}</span>
+  ${w.moves.map((m, i) => `<div class="move"><span class="n">${i + 1}</span><span style="flex:1"><b style="font-size:15px">${esc(m[0])}</b><br><span class="muted">${esc(m[2])}</span></span><b style="font-size:13px;white-space:nowrap">${esc(m[1])}</b></div>`).join('')}</div>
+  <div class="card"><div class="row" style="justify-content:space-between"><b>Cool-down</b><span class="lbl">5 MIN</span></div><p class="muted" style="margin:4px 0 0">${esc(w.cool)}</p></div>
+  <div class="banner"><b>Kids:</b> ${esc(w.kids)}</div>
+  <button class="btn" style="min-height:54px;font-size:16px" data-act="start" data-id="${w.id}">Start 30-min timer for ${esc(pname(S.person))}</button>`;
+}
+
+/* TIMER */
+let T = null;
+function startTimer(id) {
+  const w = W.find(x => x.id === id), {seg} = plan(w);
+  T = {w, seg, i:0, segStart:Date.now(), paused:null, pid:S.person, n:realToday()};
+  const el = document.createElement('div'); el.className = 'timer'; el.id = 'timer'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', w.name + ' timer');
+  document.body.appendChild(el); drawTimer(); T.iv = setInterval(tickTimer, 250);
+}
+function segLeft() { const now = T.paused || Date.now(); return Math.max(0, T.seg[T.i].secs * 1000 - (now - T.segStart)); }
+function elapsed() { let s = 0; for (let j = 0; j < T.i; j++) s += T.seg[j].secs; return s + (T.seg[T.i].secs - segLeft() / 1000); }
+function tickTimer() { if (!T) return; if (!T.paused && segLeft() <= 0) { if (T.i >= T.seg.length - 1) return finishTimer(true); T.i++; T.segStart = Date.now(); drawTimer(); return; } updTimer(); }
+function drawTimer() {
+  const s = T.seg[T.i], nx = T.seg[T.i + 1], c = 2 * Math.PI * 100;
+  $('timer').innerHTML = `<div class="in"><div class="row" style="justify-content:space-between"><button class="btn o" style="color:#fff;border-color:#4A5672" data-act="tend">End</button><b style="font-size:14px;color:#C9D1E2">${esc(T.w.name)} · ${esc(pname(T.pid))}</b></div>
+  <div><div class="row" style="justify-content:space-between;font-size:13px;font-weight:600;color:#C9D1E2"><span>${esc(s.t)}${s.k ? ' · move ' + s.k + ' of ' + s.of : ''}</span><span id="tmin"></span></div><div class="bar" style="margin-top:6px"><i id="tbar"></i></div></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center"><div style="position:relative;width:220px;height:220px"><svg width="220" height="220" viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="100" fill="none" stroke="#2B3754" stroke-width="14"/><circle id="tring" cx="110" cy="110" r="100" fill="none" stroke="#FFB703" stroke-width="14" stroke-linecap="round" stroke-dasharray="${c} ${c}" transform="rotate(-90 110 110)"/></svg><span id="tclock" class="big" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center" role="timer"></span></div>
+  <span class="disp" style="font-size:30px">${esc(s.name)}</span><span style="font-size:16px;color:#DDE3EF;max-width:34ch">${esc(s.note)}</span></div>
+  <div style="background:#1E2E52;border-radius:16px;padding:12px 16px"><span class="lbl" style="color:#C9D1E2">NEXT UP</span><br><b>${nx ? esc(nx.name) : 'Done. Nice work.'}</b></div>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><button class="btn o" style="color:#fff;border-color:#4A5672" data-act="tprev" ${T.i ? '' : 'disabled'}>Back</button><button class="btn y" data-act="tpause" id="tpause">${T.paused ? 'Resume' : 'Pause'}</button><button class="btn o" style="color:#fff;border-color:#4A5672" data-act="tskip">Skip</button></div>
+  <p style="margin:0;text-align:center;font-size:13px;color:#C9D1E2">Finish all 30 minutes and Move 30+ checks off for ${esc(pname(T.pid))}.</p></div>`;
+  updTimer();
+}
+function updTimer() {
+  const left = segLeft(), s = Math.ceil(left / 1000), c = 2 * Math.PI * 100, e = elapsed();
+  $('tclock').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  $('tring').setAttribute('stroke-dasharray', (c * left / (T.seg[T.i].secs * 1000)).toFixed(1) + ' ' + c.toFixed(1));
+  $('tbar').style.width = Math.min(100, e / 18) + '%';
+  $('tmin').textContent = 'Minute ' + Math.min(30, Math.floor(e / 60) + 1) + ' of 30';
+}
+function finishTimer(done) {
+  clearInterval(T.iv); $('timer').remove();
+  if (done) { const L = getLog(T.pid, T.n); if (!L.sick) setLog(T.pid, T.n, {move:true, moveNote:T.w.name + ', 30 min'}); toast('Move 30+ checked off for ' + pname(T.pid) + '.'); }
+  T = null;
+}
+
+/* FAMILY */
+function vFamily() {
+  const t = Math.min(realToday(), DAYS), done = PEOPLE.filter(p => ['done','rest'].includes(status(p.id, t))).length;
+  const ch = S.cheer;
+  const cheer = ch && ch.from ? `<div class="banner"><b>${esc(pname(ch.from))}</b> sent a cheer${ch.at ? ' at ' + esc(new Date(Number(ch.at)).toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'})) : ''}: ${esc(ch.msg)}</div>` : '';
+  const cards = PEOPLE.map(p => {
+    let cells = ''; for (let n = 1; n <= DAYS; n++) { const s = status(p.id, n); const cp = CPS.some(c => c.day === n) ? ' cp' : ''; cells += `<span class="${s}${cp}" title="Day ${n}">${s === 'sick' ? '+' : s === 'rest' ? 'R' : ''}</span>`; }
+    const dc = doneCount(p.id, t), sk = getLog(p.id, t).sick;
+    return `<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between"><b style="font-size:17px">${p.name}</b><span class="muted">${sk ? 'Sick today' : dc + '/5 today'} · ${streak(p.id)}-day streak · ${countDone(p.id, 1, t)} done</span></div><div class="dots">${[0,1,2,3,4].map(k => `<i class="${k < dc ? 'on' : ''}"></i>`).join('')}</div><div class="grid75" role="img" aria-label="${p.name}: ${countDone(p.id, 1, t)} of ${t} days complete">${cells}</div></div>`;
+  }).join('');
+  return `<div><span class="muted">${esc(fmt(dayDate(t)))} · Day ${t} of 75</span><h2 style="font-size:34px">Family board</h2></div>
+  <div class="card row" style="background:var(--dark);color:#fff;justify-content:space-between"><span><span class="lbl" style="color:#C9D1E2">TODAY</span><br><span class="disp" style="font-size:24px">${done} of 4 done</span></span><button class="btn y" data-act="cheer">Send a cheer</button></div>
+  ${cheer}${cards}
+  <p class="muted" style="margin:0">Yellow is a complete day. R is a rest day, + is a sick day, a red outline is a missed day, dotted squares are check-ins.</p>
+  <details class="card"><summary style="font-weight:700;min-height:32px">Water goals</summary><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px">${PEOPLE.map(p => `<label class="field">${p.name} (oz)<input type="number" inputmode="numeric" min="16" max="200" data-act="goal" data-id="${p.id}" value="${goal(p.id)}"></label>`).join('')}</div></details>`;
+}
+
+/* CHECK-IN */
+function vCheckin() {
+  const t = realToday();
+  if (S.cp == null) S.cp = (CPS.find(c => c.day >= t) || CPS[CPS.length - 1]).day;
+  const cp = CPS.find(c => c.day === S.cp), idx = CPS.indexOf(cp), from = idx ? CPS[idx - 1].day + 1 : 1, to = Math.min(cp.day, t), len = cp.day - from + 1;
+  const rec = S.checkins['day-' + cp.day] || {}, notes = rec.notes || {}, open = t >= cp.day;
+  const sc = PEOPLE.map(p => ({p, d: to >= from ? countDone(p.id, from, to) : 0, s: to >= from ? countSick(p.id, from, to) : 0}));
+  const best = Math.max(...sc.map(x => x.d));
+  const leaders = best > 0 ? sc.filter(x => x.d === best).map(x => x.p.name).join(' and ') : '';
+  const chips = CPS.map(c => `<button data-act="cp" data-d="${c.day}" aria-pressed="${c.day === cp.day}">${esc(c.label)}<br><span style="font-weight:600">${esc(fmt(dayDate(c.day), {month:'short', day:'numeric'}))}${(S.checkins['day-' + c.day] || {}).done ? ' ✓' : ''}</span></button>`).join('');
+  const until = cp.day - t;
+  return `<div><span class="muted">${esc(fmt(dayDate(cp.day)))} · Day ${cp.day}</span><h2 style="font-size:34px">${esc(cp.label)}</h2><p class="muted" style="margin:4px 0 0">${open ? (rec.done ? 'Finished. Nice work, team.' : 'Today is the day. Go around the table.') : 'Coming up in ' + until + ' day' + (until === 1 ? '' : 's') + '.'}</p></div>
+  <div class="cps" role="group" aria-label="Check-ins">${chips}</div>
+  <div class="card" style="display:flex;flex-direction:column;gap:10px"><span class="lbl">DAYS ${from} TO ${cp.day}${open ? '' : ' SO FAR'}</span>${sc.map(x => `<div class="sb"><b>${x.p.name}</b><div class="bar"><i style="width:${x.d / len * 100}%"></i></div><span>${x.d}/${len}${x.s ? ' (' + x.s + ' sick)' : ''}</span></div>`).join('')}</div>
+  <div class="card row" style="background:var(--acc);color:var(--accInk)"><span style="flex:1"><span class="lbl" style="color:var(--accInk)">${open ? 'REWARD UNLOCKED' : 'REWARD'}</span><br><b style="font-size:16px">${esc(cp.reward)}</b>${cp.day === 14 && leaders ? `<br><span style="font-size:13px">Leading: ${esc(leaders)}</span>` : ''}</span></div>
+  ${PEOPLE.map(p => { const nt = notes[p.id] || {}; return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><b style="font-size:17px">${p.name}</b>${[['win','My win'],['struggle','My struggle'],['tweak','One tweak for the next two weeks']].map(([k, l]) => `<label class="field">${l}<input type="text" maxlength="200" data-act="note" data-id="${p.id}" data-k="${k}" value="${esc(nt[k] || '')}"></label>`).join('')}</div>`; }).join('')}
+  <button class="btn" style="min-height:52px" data-act="cpdone" ${open ? '' : 'disabled'}>${rec.done ? 'Reopen check-in' : open ? 'Finish check-in' : 'Opens ' + esc(fmt(dayDate(cp.day)))}</button>`;
+}
+
+/* JOURNAL */
+function vJournal() {
+  const p = S.person, w = weekOf(Math.min(S.day, todayN())), wend = dayDate(Math.min(w * 7, DAYS)), jd = !!S.jdone[p + '_w' + w];
+  const j = S.journal['j_' + p + '_w' + w] || {};
+  const priv = uid ? '' : 'disabled';
+  return `<div><span class="muted">${esc(pname(p))} · Week ${w} · due ${esc(fmt(wend))}</span><h2 style="font-size:34px">Journal</h2></div>
+  <div class="card row"><span class="ico${jd ? ' on' : ''}">${svg('journal')}</span><span style="flex:1"><b>${jd ? 'Journal done for week ' + w : 'Mark this week done'}</b><br><span class="muted">Kids can write in a notebook and just tap here.</span></span><button class="tick" data-act="jdone" aria-pressed="${jd}" aria-label="Journal done for this week">${TICK}</button></div>
+  <div class="card" style="display:flex;flex-direction:column;gap:12px"><span class="muted">${uid ? 'Saved privately to the Google account signed in on this phone. Nobody else can read it.' : 'Private notes need a Google sign-in.'}</span>
+  ${[['win','My win this week'],['hard','My hardest day, and what I did about it'],['proud',"Someone in our family I'm proud of, and why"]].map(([k, l]) => `<label class="field">${l}<textarea data-act="jtext" data-k="${k}" maxlength="2000" ${priv}>${esc(j[k] || '')}</textarea></label>`).join('')}
+  <button class="btn" data-act="jsave" ${priv}>Save and mark done</button></div>`;
+}
+
+/* events */
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const a = b.dataset.act, p = S.person, n = Math.min(S.day, todayN()), L = getLog(p, n);
+  if (a === 'person') { S.person = b.dataset.id; lsSet('t75-person', S.person); render(); }
+  else if (a === 'day') { S.day = Math.max(1, Math.min(todayN(), n + Number(b.dataset.d))); render(); }
+  else if (a === 'toggle') { const f = b.dataset.f, patch = {[f]: !L[f]}; if (f === 'move' && L.move) patch.moveNote = ''; setLog(p, n, patch); }
+  else if (a === 'water') setLog(p, n, {water: Math.max(0, Math.min(300, (Number(L.water) || 0) + Number(b.dataset.d)))});
+  else if (a === 'rest') setLog(p, n, {rest: !L.rest});
+  else if (a === 'sick') setLog(p, n, {sick: !L.sick});
+  else if (a === 'start') startTimer(b.dataset.id);
+  else if (a === 'tend') finishTimer(false);
+  else if (a === 'tpause') { if (T.paused) { T.segStart += Date.now() - T.paused; T.paused = null; } else T.paused = Date.now(); drawTimer(); }
+  else if (a === 'tskip') { if (T.i >= T.seg.length - 1) return finishTimer(true); T.i++; T.segStart = Date.now(); if (T.paused) T.paused = Date.now(); drawTimer(); }
+  else if (a === 'tprev') { T.i = Math.max(0, T.i - 1); T.segStart = Date.now(); if (T.paused) T.paused = Date.now(); drawTimer(); }
+  else if (a === 'cheer') { if (S.readOnly) return toast('You can view but not change this tracker.'); S.cheer = {from:p, at:Date.now(), msg:CHEERS[Math.floor(Math.random() * CHEERS.length)]}; save('family/cheer', S.cheer); render(); toast('Cheer sent.'); }
+  else if (a === 'cp') { S.cp = Number(b.dataset.d); render(); }
+  else if (a === 'cpdone') { const k = 'day-' + S.cp, r = Object.assign({notes:{}}, S.checkins[k]); r.done = !r.done; S.checkins[k] = r; save('checkins/' + k, r); render(); if (r.done) toast('Check-in finished. Enjoy the reward.'); }
+  else if (a === 'jdone') { const k = p + '_w' + weekOf(n); S.jdone[k] = !S.jdone[k]; save('journal/' + k, {pid:p, week:weekOf(n), done:S.jdone[k]}); render(); }
+  else if (a === 'jsave') { saveJournal(); const k = p + '_w' + weekOf(n); if (!S.jdone[k]) { S.jdone[k] = true; save('journal/' + k, {pid:p, week:weekOf(n), done:true}); } render(); toast('Journal saved.'); }
+});
+function saveJournal() {
+  if (!uid) return;
+  const p = S.person, w = weekOf(Math.min(S.day, todayN())), k = 'j_' + p + '_w' + w, j = {};
+  document.querySelectorAll('[data-act=jtext]').forEach(t => { j[t.dataset.k] = t.value; });
+  S.journal[k] = j; save('data/users/' + uid + '/' + k, j);
+}
+document.addEventListener('change', ev => {
+  const t = ev.target, a = t.dataset && t.dataset.act, p = S.person, n = Math.min(S.day, todayN());
+  if (a === 'steps') setLog(p, n, {steps: Math.max(0, Math.min(100000, Math.round(Number(t.value) || 0)))});
+  else if (a === 'goal') { const w = Object.assign({}, S.settings.water); w[t.dataset.id] = Math.max(16, Math.min(200, Math.round(Number(t.value) || GOALS[t.dataset.id]))); S.settings = Object.assign({}, S.settings, {water:w}); save('settings/family', S.settings); }
+  else if (a === 'note') { const k = 'day-' + S.cp, r = Object.assign({notes:{}}, S.checkins[k]); r.notes = Object.assign({}, r.notes); r.notes[t.dataset.id] = Object.assign({}, r.notes[t.dataset.id], {[t.dataset.k]: t.value.slice(0, 200)}); S.checkins[k] = r; save('checkins/' + k, r); }
+  else if (a === 'jtext') saveJournal();
+});
+document.addEventListener('focusout', () => setTimeout(() => { if (deferred) render(); }, 0));
+window.addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
+
+/* data */
+let resolveDb; const dbP = new Promise(r => { resolveDb = r; });
+render();
+(async () => {
+  let d = null, u = null;
+  try { d = await claude.use('db'); } catch (e) {}
+  try { u = await claude.use('user'); if (u) uid = await u.id(); } catch (e) {}
+  db = d; dbKnown = true; resolveDb();
+  if (!db) {
+    S.local = true; setSync('bad', 'This device only');
+    try { const x = JSON.parse(lsGet('t75-local') || '{}'); Object.assign(S, {logs:x.logs || {}, jdone:x.jdone || {}, checkins:x.checkins || {}, settings:x.settings || {}, journal:x.journal || {}}); } catch (e) {}
+    uid = null; render(); return;
+  }
+  try { if (u && (await u.can('data.write')) === false) S.readOnly = true; } catch (e) {}
+  let fresh = false;
+  const timer = setTimeout(() => { if (!fresh) setSync('bad', 'Can’t reach saved data yet'); }, 10000);
+  const ok = m => { if (!m.fromCache && !fresh) { fresh = true; clearTimeout(timer); setSync('ok', 'Synced'); } };
+  const fail = () => { clearTimeout(timer); setSync('bad', 'Sync stopped'); };
+  db.collection('logs').onSnapshot(s => { const o = {}; s.docs.forEach(x => { o[x.id] = x.data(); }); S.logs = o; ok(s.metadata); render(); }, fail);
+  db.collection('journal').onSnapshot(s => { const o = {}; s.docs.forEach(x => { const v = x.data(); o[x.id] = !!(v && v.done); }); S.jdone = o; render(); }, fail);
+  db.collection('checkins').onSnapshot(s => { const o = {}; s.docs.forEach(x => { o[x.id] = x.data(); }); S.checkins = o; render(); }, fail);
+  db.doc('settings/family').onSnapshot(s => { S.settings = (s.exists && s.data()) || {}; render(); }, fail);
+  db.doc('family/cheer').onSnapshot(s => { S.cheer = s.exists ? s.data() : null; render(); }, fail);
+  if (uid) db.collection('data/users/' + uid).onSnapshot(s => { const o = {}; s.docs.forEach(x => { o[x.id] = x.data(); }); S.journal = o; render(); }, () => {});
+})();
+setInterval(() => { const t = todayN(); if (t !== S.lastT) { if (S.lastT && S.day === S.lastT) S.day = t; S.lastT = t; render(); } }, 60000);
+S.lastT = todayN();
+}
+</script>
+</body>
+</html>

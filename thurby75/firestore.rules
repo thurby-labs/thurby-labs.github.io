@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Only these Google accounts can read or write family data. Replace with the real addresses.
+    function family() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['DAD_EMAIL@gmail.com', 'MOM_EMAIL@gmail.com'];
+    }
+
+    // Shared family data: daily logs, journal done flags, check-ins, settings, cheers.
+    match /{coll}/{id} {
+      allow read, write: if family() && coll in ['logs', 'journal', 'checkins', 'settings', 'family'];
+    }
+
+    // Private journal text: data/users/{uid}/{entry}. Only the signed-in owner of that uid.
+    match /data/users/{uid}/{entry} {
+      allow read, write: if request.auth != null && request.auth.uid == uid && family();
+    }
+  }
+}
