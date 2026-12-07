@@ -4,3 +4,5 @@ thurby75/firestore.rules
 thurby75/firebase.json
 thurby75/.firebaserc
 thurby75/firebase-debug.log
+# Owner runbook, kept local.
+thurby75/RUNBOOK.md

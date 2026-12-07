@@ -43,7 +43,7 @@ The app writes whole documents with `set`, one write at a time per document, and
 
 ## Setup tasks
 
-Firebase project `thurby75-41a4d` (owner mthurber82@gmail.com) exists, the web app is registered and its config is in `firebase-shim.js`.
+Firebase project `thurby75-41a4d` (owned by Dad's Google account) exists, the web app is registered and its config is in `firebase-shim.js`.
 
 1. Create a Firebase project (free Spark plan). Enable Authentication > Google. Create a Firestore database in production mode.
 2. Register a web app and paste its config into `firebase-shim.js`.
