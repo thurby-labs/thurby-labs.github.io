@@ -17,7 +17,7 @@ A family habit-challenge app for the Thurber family: Dad, Mom, Halsey and Hattie
 
 ## How the app works
 
-- Everyone signs in with their own Google account (only the four listed in the rules get in). Each account is one person: Today, Journal and the workout timer are always that person's own. Nobody can check off or write in someone else's tracker (the app has no way to switch, and the rules refuse it). The Family board is view-only for everyone; Check-in notes and water goals stay shared.
+- Everyone signs in with their own Google account (only the four listed in the rules get in). Each account is one person: Today, Journal and the workout timer are always that person's own. Nobody can check off or write in someone else's tracker (the app has no way to switch, and the rules refuse it). The Family board is view-only for everyone; On Check-in you can only fill in your own notes; everyone else's show read-only. Water goals stay shared.
 - The account-to-person map lives only in `firestore.rules`. On first sign-in the shim claims `members/{uid}` by trying each person; the rules accept only the right one. The result is cached in localStorage (`t75-pid-<uid>`).
 - A static splash (`#gate` in index.html) shows "Loading" from first paint and hides only once a signed-in person is known, so the app never flashes before the sign-in screen.
 - Tabs are hash routes: `#today`, `#workouts`, `#workout-<id>`, `#family`, `#checkin`, `#journal`.
@@ -32,7 +32,8 @@ A family habit-challenge app for the Thurber family: Dad, Mom, Halsey and Hattie
 
 - `logs/{pid}_d{day}`: `{pid, day, move, moveNote, rest, sick, read, fuel, water, steps}`. pid is `dad`, `mom`, `halsey` or `hattie`.
 - `journal/{pid}_w{week}`: `{pid, week, done}`.
-- `checkins/day-{N}`: `{notes: {pid: {win, struggle, tweak}}, done}`.
+- `checkins/day-{N}`: `{done}`. Shared, anyone can finish or reopen.
+- `checkins/day-{N}_{pid}`: `{pid, day, win, struggle, tweak}`. Each person writes only their own; others see it read-only.
 - `settings/family`: `{goals: {pid: oz}}`.
 - `members/{uid}`: `{pid}`. Which person a Google account is.
 - `family/cheer`: `{from, at, msg}`.

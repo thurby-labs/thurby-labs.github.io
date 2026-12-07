@@ -366,6 +366,7 @@ function vCheckin() {
   if (S.cp == null) S.cp = (CPS.find(c => c.day >= t) || CPS[CPS.length - 1]).day;
   const cp = CPS.find(c => c.day === S.cp), idx = CPS.indexOf(cp), from = idx ? CPS[idx - 1].day + 1 : 1, to = Math.min(cp.day, t), len = cp.day - from + 1;
   const rec = S.checkins['day-' + cp.day] || {}, notes = rec.notes || {}, open = t >= cp.day;
+  const noteOf = pid => S.checkins['day-' + cp.day + '_' + pid] || notes[pid] || {};
   const sc = PEOPLE.map(p => ({p, d: to >= from ? countDone(p.id, from, to) : 0, s: to >= from ? countSick(p.id, from, to) : 0}));
   const best = Math.max(...sc.map(x => x.d));
   const leaders = best > 0 ? sc.filter(x => x.d === best).map(x => x.p.name).join(' and ') : '';
@@ -375,7 +376,10 @@ function vCheckin() {
   <div class="cps" role="group" aria-label="Check-ins">${chips}</div>
   <div class="card" style="display:flex;flex-direction:column;gap:10px"><span class="lbl">DAYS ${from} TO ${cp.day}${open ? '' : ' SO FAR'}</span>${sc.map(x => `<div class="sb"><b>${x.p.name}</b><div class="bar"><i style="width:${x.d / len * 100}%"></i></div><span>${x.d}/${len}${x.s ? ' (' + x.s + ' sick)' : ''}</span></div>`).join('')}</div>
   <div class="card row" style="background:var(--acc);color:var(--accInk)"><span style="flex:1"><span class="lbl" style="color:var(--accInk)">${open ? 'REWARD UNLOCKED' : 'REWARD'}</span><br><b style="font-size:16px">${esc(cp.reward)}</b>${cp.day === 14 && leaders ? `<br><span style="font-size:13px">Leading: ${esc(leaders)}</span>` : ''}</span></div>
-  ${PEOPLE.map(p => { const nt = notes[p.id] || {}; return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><b style="font-size:17px">${p.name}</b>${[['win','My win'],['struggle','My struggle'],['tweak','One tweak for the next two weeks']].map(([k, l]) => `<label class="field">${l}<input type="text" maxlength="200" data-act="note" data-id="${p.id}" data-k="${k}" value="${esc(nt[k] || '')}"></label>`).join('')}</div>`; }).join('')}
+  ${PEOPLE.map(p => { const nt = noteOf(p.id), mine = p.id === S.person, Q = [['win','My win'],['struggle','My struggle'],['tweak','One tweak for the next two weeks']];
+    return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><b style="font-size:17px">${p.name}${mine ? ' (you)' : ''}</b>${mine
+      ? Q.map(([k, l]) => `<label class="field">${l}<input type="text" maxlength="200" data-act="note" data-k="${k}" value="${esc(nt[k] || '')}"></label>`).join('')
+      : Q.some(([k]) => nt[k]) ? Q.map(([k, l]) => `<div><span class="lbl">${l.replace('My ', '').toUpperCase()}</span><br>${nt[k] ? esc(nt[k]) : '<span class="muted">Nothing yet</span>'}</div>`).join('') : `<span class="muted">${p.name} has not added notes yet.</span>`}</div>`; }).join('')}
   <button class="btn" style="min-height:52px" data-act="cpdone" ${open ? '' : 'disabled'}>${rec.done ? 'Reopen check-in' : open ? 'Finish check-in' : 'Opens ' + esc(fmt(dayDate(cp.day)))}</button>`;
 }
 
@@ -409,7 +413,7 @@ document.addEventListener('click', ev => {
   else if (a === 'tprev') { T.i = Math.max(0, T.i - 1); T.segStart = Date.now(); if (T.paused) T.paused = Date.now(); drawTimer(); }
   else if (a === 'cheer') { if (S.readOnly) return toast('You can view but not change this tracker.'); S.cheer = {from:p, at:Date.now(), msg:CHEERS[Math.floor(Math.random() * CHEERS.length)]}; save('family/cheer', S.cheer); render(); toast('Cheer sent.'); }
   else if (a === 'cp') { S.cp = Number(b.dataset.d); render(); }
-  else if (a === 'cpdone') { const k = 'day-' + S.cp, r = Object.assign({notes:{}}, S.checkins[k]); r.done = !r.done; S.checkins[k] = r; save('checkins/' + k, r); render(); if (r.done) toast('Check-in finished. Enjoy the reward.'); }
+  else if (a === 'cpdone') { const k = 'day-' + S.cp, r = {done: !(S.checkins[k] || {}).done}; S.checkins[k] = Object.assign({}, S.checkins[k], r); save('checkins/' + k, r); render(); if (r.done) toast('Check-in finished. Enjoy the reward.'); }
   else if (a === 'jdone') { const k = p + '_w' + weekOf(n); S.jdone[k] = !S.jdone[k]; save('journal/' + k, {pid:p, week:weekOf(n), done:S.jdone[k]}); render(); }
   else if (a === 'jsave') { saveJournal(); const k = p + '_w' + weekOf(n); if (!S.jdone[k]) { S.jdone[k] = true; save('journal/' + k, {pid:p, week:weekOf(n), done:true}); } render(); toast('Journal saved.'); }
 });
@@ -423,7 +427,7 @@ document.addEventListener('change', ev => {
   const t = ev.target, a = t.dataset && t.dataset.act, p = S.person, n = Math.min(S.day, todayN());
   if (a === 'steps') setLog(p, n, {steps: Math.max(0, Math.min(100000, Math.round(Number(t.value) || 0)))});
   else if (a === 'goal') { const w = Object.assign({}, S.settings.goals); w[t.dataset.id] = Math.max(16, Math.min(200, Math.round(Number(t.value) || GOALS[t.dataset.id]))); S.settings = Object.assign({}, S.settings, {goals:w}); save('settings/family', S.settings); }
-  else if (a === 'note') { const k = 'day-' + S.cp, r = Object.assign({notes:{}}, S.checkins[k]); r.notes = Object.assign({}, r.notes); r.notes[t.dataset.id] = Object.assign({}, r.notes[t.dataset.id], {[t.dataset.k]: t.value.slice(0, 200)}); S.checkins[k] = r; save('checkins/' + k, r); }
+  else if (a === 'note') { const k = 'day-' + S.cp + '_' + p, r = Object.assign({}, S.checkins[k] || ((S.checkins['day-' + S.cp] || {}).notes || {})[p], {pid:p, day:S.cp, [t.dataset.k]: t.value.slice(0, 200)}); S.checkins[k] = r; save('checkins/' + k, r); }
   else if (a === 'jtext') saveJournal();
 });
 document.addEventListener('focusout', () => setTimeout(() => { if (deferred) render(); }, 0));
