@@ -25,7 +25,14 @@ a{color:inherit}
 </style>
 </head>
 <body>
+<div id="gate" style="position:fixed;inset:0;z-index:50;background:#14213D;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font-family:Inter,system-ui,sans-serif">
+<h1 style="margin:0;font:800 40px/1.05 'Bricolage Grotesque',sans-serif">Thurby <span style="background:#FFB703;color:#14213D;border-radius:10px;padding:0 8px">75</span></h1>
+<p id="gate-msg" style="margin:0;max-width:30ch;color:#DDE3EF">Loading…</p>
+<button id="gate-btn" hidden style="min-height:48px;padding:0 22px;border:none;border-radius:12px;background:#FFB703;color:#14213D;font-weight:800;font-size:16px;cursor:pointer">Sign in with Google</button>
+<p id="gate-err" role="alert" style="margin:0;min-height:1.5em;color:#FFB4B4;font-size:14px"></p>
+</div>
 <style>
+#gate-btn[hidden]{display:none}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 .topin{max-width:560px;margin:0 auto;padding:10px 16px;display:flex;flex-direction:column;gap:8px}
 .brand{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -34,11 +41,12 @@ a{color:inherit}
 .sync i{width:8px;height:8px;border-radius:50%;background:var(--sub)}.sync.ok i{background:#2FA84F}.sync.bad i{background:#E5484D}
 .who{display:flex;gap:6px;overflow-x:auto}
 .chip{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);font-weight:700;font-size:14px}
+.who .me{font-weight:700;font-size:14px;flex:1;display:flex;align-items:center}.who .out{flex:none;min-height:32px;padding:0 10px;border-radius:8px;border:none;background:transparent;color:var(--sub);font-weight:700;font-size:13px}
 .chip[aria-pressed=true]{background:var(--dark);color:var(--onDark);border-color:var(--dark)}
 </style>
 <header class="top"><div class="topin">
 <div class="brand"><h1>Thurby <span>75</span></h1><div id="sync" class="sync"><i></i><span>Connecting</span></div></div>
-<div class="who" id="who" role="group" aria-label="Who is logging"></div>
+<div class="who" id="who"></div>
 </div></header>
 
 <style>
@@ -114,7 +122,7 @@ window.claude = { use: n => window.__fb.then(m => m[n] || null) };
 {
 const START = new Date(2026, 11, 7), DAYS = 75;
 const PEOPLE = [{id:'dad',name:'Dad'},{id:'mom',name:'Mom'},{id:'halsey',name:'Halsey'},{id:'hattie',name:'Hattie'}];
-const GOALS = {dad:100, mom:80, halsey:64, hattie:64};
+const GOALS = {dad:48, mom:48, halsey:48, hattie:48};
 const STEPS = 8000;
 const CPS = [
   {day:14,label:'Check-in 1',reward:'Winner picks movie night'},
@@ -147,11 +155,10 @@ const pname = id => (PEOPLE.find(p => p.id === id) || {name:'Someone'}).name;
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
-const S = { logs:{}, jdone:{}, checkins:{}, settings:{}, cheer:null, journal:{}, person: lsGet('t75-person') || 'dad', day: todayN(), cp: null, readOnly:false, local:false };
-if (!PEOPLE.some(p => p.id === S.person)) S.person = 'dad';
+const S = { logs:{}, jdone:{}, checkins:{}, settings:{}, cheer:null, journal:{}, person: null, day: todayN(), cp: null, readOnly:false, local:false };
 let db = null, uid = null, dbKnown = false, loaded = false, deferred = false;
 
-const goal = pid => Number((S.settings.water || {})[pid]) || GOALS[pid];
+const goal = pid => Number((S.settings.goals || {})[pid]) || GOALS[pid];
 const getLog = (pid, n) => S.logs[pid + '_d' + n] || {};
 function status(pid, n) {
   if (n > realToday()) return 'future';
@@ -216,7 +223,9 @@ const TABS = [['today','Today'],['workouts','Workouts'],['family','Family'],['ch
 const route = () => { const h = location.hash.slice(1); return h || 'today'; };
 
 function renderChrome() {
-  $('who').innerHTML = PEOPLE.map(p => `<button class="chip" data-act="person" data-id="${p.id}" aria-pressed="${p.id === S.person}">${p.name}</button>`).join('');
+  $('who').innerHTML = S.local
+    ? PEOPLE.map(p => `<button class="chip" data-act="person" data-id="${p.id}" aria-pressed="${p.id === S.person}">${p.name}</button>`).join('')
+    : S.person ? `<span class="me">Hi, ${esc(pname(S.person))}</span><button class="out" data-act="signout">Sign out</button>` : '';
   const r = route(), base = r.startsWith('workout') ? 'workouts' : r;
   $('tabs').innerHTML = TABS.map(([k, l]) => `<a href="#${k}"${k === base ? ' aria-current="page"' : ''}>${svg(k === 'checkin' ? 'checkin' : k, 24, k === base ? 2.3 : 2)}${l}</a>`).join('');
 }
@@ -226,6 +235,7 @@ function render() {
   deferred = false; renderChrome();
   const r = route();
   let html;
+  if (!S.person) { v.innerHTML = '<p class="muted">Loading…</p>'; return; }
   if (realToday() < 1) html = vBefore();
   else if (r === 'workouts') html = vWorkouts();
   else if (r.startsWith('workout-')) html = vWorkout(r.slice(8));
@@ -387,6 +397,7 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
   const a = b.dataset.act, p = S.person, n = Math.min(S.day, todayN()), L = getLog(p, n);
   if (a === 'person') { S.person = b.dataset.id; lsSet('t75-person', S.person); render(); }
+  else if (a === 'signout') { if (window.thurbySignOut) window.thurbySignOut(); }
   else if (a === 'day') { S.day = Math.max(1, Math.min(todayN(), n + Number(b.dataset.d))); render(); }
   else if (a === 'toggle') { const f = b.dataset.f, patch = {[f]: !L[f]}; if (f === 'move' && L.move) patch.moveNote = ''; setLog(p, n, patch); }
   else if (a === 'water') setLog(p, n, {water: Math.max(0, Math.min(300, (Number(L.water) || 0) + Number(b.dataset.d)))});
@@ -412,7 +423,7 @@ function saveJournal() {
 document.addEventListener('change', ev => {
   const t = ev.target, a = t.dataset && t.dataset.act, p = S.person, n = Math.min(S.day, todayN());
   if (a === 'steps') setLog(p, n, {steps: Math.max(0, Math.min(100000, Math.round(Number(t.value) || 0)))});
-  else if (a === 'goal') { const w = Object.assign({}, S.settings.water); w[t.dataset.id] = Math.max(16, Math.min(200, Math.round(Number(t.value) || GOALS[t.dataset.id]))); S.settings = Object.assign({}, S.settings, {water:w}); save('settings/family', S.settings); }
+  else if (a === 'goal') { const w = Object.assign({}, S.settings.goals); w[t.dataset.id] = Math.max(16, Math.min(200, Math.round(Number(t.value) || GOALS[t.dataset.id]))); S.settings = Object.assign({}, S.settings, {goals:w}); save('settings/family', S.settings); }
   else if (a === 'note') { const k = 'day-' + S.cp, r = Object.assign({notes:{}}, S.checkins[k]); r.notes = Object.assign({}, r.notes); r.notes[t.dataset.id] = Object.assign({}, r.notes[t.dataset.id], {[t.dataset.k]: t.value.slice(0, 200)}); S.checkins[k] = r; save('checkins/' + k, r); }
   else if (a === 'jtext') saveJournal();
 });
@@ -425,10 +436,10 @@ render();
 (async () => {
   let d = null, u = null;
   try { d = await claude.use('db'); } catch (e) {}
-  try { u = await claude.use('user'); if (u) uid = await u.id(); } catch (e) {}
+  try { u = await claude.use('user'); if (u) { uid = await u.id(); S.person = u.pid ? await u.pid() : null; } } catch (e) {}
   db = d; dbKnown = true; resolveDb();
   if (!db) {
-    S.local = true; setSync('bad', 'This device only');
+    S.local = true; S.person = PEOPLE.some(p => p.id === lsGet('t75-person')) ? lsGet('t75-person') : 'dad'; setSync('bad', 'This device only');
     try { const x = JSON.parse(lsGet('t75-local') || '{}'); Object.assign(S, {logs:x.logs || {}, jdone:x.jdone || {}, checkins:x.checkins || {}, settings:x.settings || {}, journal:x.journal || {}}); } catch (e) {}
     uid = null; render(); return;
   }

@@ -1,10 +1,10 @@
 // Firebase bridge for The Thurby 75.
 // The app was first built for Claude's artifact runtime, which exposes claude.use("db") and claude.use("user").
 // This file gives it the same small surface on top of Firebase Auth (Google sign-in) and Cloud Firestore,
-// so index.html needs no other changes. DRAFT: written without a live Firebase project. Test before relying on it.
+// plus user.pid(): which family member the signed-in account is.
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getFirestore, doc, collection, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, doc, collection, setDoc, getDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 
 // Paste the web app config from Firebase console > Project settings > Your apps.
@@ -37,31 +37,48 @@ const db = {
   })
 };
 
-// Sign-in gate shown until a Google account is signed in.
-const gate = document.createElement('div');
-gate.id = 'gate';
-gate.style.cssText = 'position:fixed;inset:0;z-index:50;background:#14213D;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font-family:Inter,system-ui,sans-serif';
-gate.innerHTML = '<h1 style="margin:0;font:800 40px/1.05 \'Bricolage Grotesque\',sans-serif">Thurby <span style="background:#FFB703;color:#14213D;border-radius:10px;padding:0 8px">75</span></h1>'
-  + '<p style="margin:0;max-width:30ch;color:#DDE3EF">Sign in with your own Google account. Dad adds each account to the family list.</p>'
-  + '<button id="gate-btn" style="min-height:48px;padding:0 22px;border:none;border-radius:12px;background:#FFB703;color:#14213D;font-weight:800;font-size:16px;cursor:pointer">Sign in with Google</button>'
-  + '<p id="gate-err" role="alert" style="margin:0;min-height:1.5em;color:#FFB4B4;font-size:14px"></p>';
-document.body.appendChild(gate);
-gate.querySelector('#gate-btn').addEventListener('click', async () => {
+// Sign-in gate. index.html ships it already showing a "Loading" splash, so the app never shows
+// before we know who is signed in. Here we switch it to the sign-in button when nobody is.
+const gate = document.getElementById('gate');
+const gateBtn = gate.querySelector('#gate-btn'), gateMsg = gate.querySelector('#gate-msg'), gateErr = gate.querySelector('#gate-err');
+const showGate = (mode, err) => {
+  gate.style.display = mode === 'hide' ? 'none' : 'flex';
+  gateBtn.hidden = mode !== 'signin';
+  gateMsg.textContent = mode === 'signin' ? 'Sign in with your own Google account. Dad adds each account to the family list.' : 'Loading…';
+  gateErr.textContent = err || '';
+};
+gateBtn.addEventListener('click', async () => {
   try { await signInWithPopup(auth, new GoogleAuthProvider()); }
-  catch (e) { gate.querySelector('#gate-err').textContent = 'Sign-in did not finish. Try again.'; }
+  catch (e) { gateErr.textContent = 'Sign-in did not finish. Try again.'; }
 });
 
-let ready = false;
-onAuthStateChanged(auth, u => {
-  if (u) {
-    gate.style.display = 'none';
-    if (!ready) {
-      ready = true;
-      window.__fbReady({ db, user: { id: async () => u.uid, can: async () => null } });
-    }
-  } else {
-    gate.style.display = 'flex';
-  }
+// Each Google account is one person (dad, mom, halsey or hattie). The mapping lives only in the
+// Firestore rules, so the app claims members/{uid} by trying each person; the rules accept only the right one.
+const PIDS = ['dad', 'mom', 'halsey', 'hattie'];
+async function whoAmI(u) {
+  const key = 't75-pid-' + u.uid;
+  try { const c = localStorage.getItem(key); if (PIDS.includes(c)) return c; } catch (e) {}
+  const ref = doc(fs, 'members/' + u.uid);
+  let pid = null;
+  try { const s = await getDoc(ref); if (s.exists() && PIDS.includes(s.data().pid)) pid = s.data().pid; }
+  catch (e) { if (e && e.code === 'permission-denied') return null; throw e; }
+  if (!pid) for (const p of PIDS) { try { await setDoc(ref, { pid: p }); pid = p; break; } catch (e) {} }
+  if (pid) try { localStorage.setItem(key, pid); } catch (e) {}
+  return pid;
+}
+
+let ready = false, lastErr = '';
+onAuthStateChanged(auth, async u => {
+  if (!u) { showGate('signin', lastErr); lastErr = ''; return; }
+  if (ready) { showGate('hide'); return; }
+  showGate('loading');
+  let pid;
+  try { pid = await whoAmI(u); }
+  catch (e) { showGate('loading', 'Could not reach the family data. Check your connection and reload.'); return; }
+  if (!pid) { lastErr = 'This Google account is not on the family list. Ask Dad to add it, then sign in again.'; await signOut(auth); return; }
+  ready = true;
+  window.__fbReady({ db, user: { id: async () => u.uid, pid: async () => pid, can: async () => null } });
+  showGate('hide');
 });
 
 // Handy from the browser console while testing.

@@ -17,12 +17,14 @@ A family habit-challenge app for the Thurber family: Dad, Mom, Halsey and Hattie
 
 ## How the app works
 
-- Everyone signs in with their own Google account (only the four listed in the rules get in). Anyone picks a name chip at the top (Dad, Mom, Halsey, Hattie) and logs for that person. The selected person is remembered in localStorage.
+- Everyone signs in with their own Google account (only the four listed in the rules get in). Each account is one person: Today, Journal and the workout timer are always that person's own. Nobody can check off or write in someone else's tracker (the app has no way to switch, and the rules refuse it). The Family board is view-only for everyone; Check-in notes and water goals stay shared.
+- The account-to-person map lives only in `firestore.rules`. On first sign-in the shim claims `members/{uid}` by trying each person; the rules accept only the right one. The result is cached in localStorage (`t75-pid-<uid>`).
+- A static splash (`#gate` in index.html) shows "Loading" from first paint and hides only once a signed-in person is known, so the app never flashes before the sign-in screen.
 - Tabs are hash routes: `#today`, `#workouts`, `#workout-<id>`, `#family`, `#checkin`, `#journal`.
 - Daily habits (5): Move 30+ min, Read 5+ min, Fuel plan, Water goal, 8,000 steps. Journal is weekly.
 - Rest day: once per Mon to Sun week, covers Move only. Sick day: the day is skipped and nothing resets.
 - A day is complete when all five are done (rest counts for Move). Day 1 is Mon, Dec 7, 2026. Weeks run Mon to Sun.
-- Water goals default to Dad 100, Mom 80, Halsey 64, Hattie 64 oz, editable on the Family tab.
+- Water goals default to 48 oz for everyone, editable on the Family tab (stored under `settings/family.goals`; the older `water` field is ignored).
 - Check-ins: Day 14 (winner picks movie night), 28 (new gear), 42 (Halsey picks an adventure), 56 (Dad picks an adventure), 70 (dinner out, Mom picks), 75 (Mom and Dad choose the big family reward).
 - Workouts: 8 plans (Back & Biceps, Chest & Triceps, Shoulders, Legs, Cardio intervals, Incline walk, Stretching, Mobility). Each is 5 min warm-up, 20 min work, 5 min cool-down. The weekly plan is Mon Cardio, Tue Back & Biceps, Wed Incline walk, Thu Chest & Triceps, Fri Legs, Sat Shoulders, Sun Stretching. The timer runs every segment and checks off Move for the selected person when it finishes.
 
@@ -31,7 +33,8 @@ A family habit-challenge app for the Thurber family: Dad, Mom, Halsey and Hattie
 - `logs/{pid}_d{day}`: `{pid, day, move, moveNote, rest, sick, read, fuel, water, steps}`. pid is `dad`, `mom`, `halsey` or `hattie`.
 - `journal/{pid}_w{week}`: `{pid, week, done}`.
 - `checkins/day-{N}`: `{notes: {pid: {win, struggle, tweak}}, done}`.
-- `settings/family`: `{water: {pid: oz}}`.
+- `settings/family`: `{goals: {pid: oz}}`.
+- `members/{uid}`: `{pid}`. Which person a Google account is.
 - `family/cheer`: `{from, at, msg}`.
 - `data/users/{uid}/j_{pid}_w{week}`: `{win, hard, proud}`. Private journal text, readable only by that signed-in account.
 
@@ -52,7 +55,6 @@ Firebase project `thurby75-41a4d` (owner mthurber82@gmail.com) exists, the web a
 ## Nice to have, after it works
 
 - A web app manifest and icons so the home-screen icon and splash look right.
-- Sign-out in the header (the shim exposes `window.thurbySignOut()` for testing).
 - Daily reminder notifications (would need a service worker and Firebase Cloud Messaging).
 
 ## Things to keep in mind
