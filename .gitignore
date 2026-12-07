@@ -1,1 +1,6 @@
 .DS_Store
+# Firebase deploy files for thurby75. Kept local so family emails are not public.
+thurby75/firestore.rules
+thurby75/firebase.json
+thurby75/.firebaserc
+thurby75/firebase-debug.log

@@ -12,12 +12,12 @@ A family habit-challenge app for the Thurber family: Dad, Mom, Halsey and Hattie
 
 - `index.html`: the whole app. HTML, CSS and one script. No build step.
 - `firebase-shim.js`: a draft bridge that gives the app the `claude.use("db")` and `claude.use("user")` surface it already calls, backed by Firebase. Written without a live project, so test it before relying on it.
-- `firestore.rules`: security rules. Only the two parent Google accounts can read or write.
+- `firestore.rules`: security rules. Only the family's Google accounts (Dad, Mom, Halsey, Hattie) can read or write. Kept local only (gitignored) so the emails are not in the public repo; it is deployed to Firebase project `thurby75-41a4d` with `npx firebase-tools deploy --only firestore:rules` from this folder.
 - `.nojekyll`: stops GitHub Pages from running Jekyll.
 
 ## How the app works
 
-- No accounts for kids. Parents sign in; anyone picks a name chip at the top (Dad, Mom, Halsey, Hattie) and logs for that person. The selected person is remembered in localStorage.
+- Everyone signs in with their own Google account (only the four listed in the rules get in). Anyone picks a name chip at the top (Dad, Mom, Halsey, Hattie) and logs for that person. The selected person is remembered in localStorage.
 - Tabs are hash routes: `#today`, `#workouts`, `#workout-<id>`, `#family`, `#checkin`, `#journal`.
 - Daily habits (5): Move 30+ min, Read 5+ min, Fuel plan, Water goal, 8,000 steps. Journal is weekly.
 - Rest day: once per Mon to Sun week, covers Move only. Sick day: the day is skipped and nothing resets.
@@ -39,12 +39,14 @@ The app writes whole documents with `set`, one write at a time per document, and
 
 ## Setup tasks
 
+Firebase project `thurby75-41a4d` (owner mthurber82@gmail.com) exists, the web app is registered and its config is in `firebase-shim.js`.
+
 1. Create a Firebase project (free Spark plan). Enable Authentication > Google. Create a Firestore database in production mode.
 2. Register a web app and paste its config into `firebase-shim.js`.
 3. Put the two parent emails into `firestore.rules` and deploy the rules (`npx firebase-tools deploy --only firestore:rules`, after `firebase init firestore`).
 4. Serve locally (`npx serve .`), sign in, and test every tab: logging, water, steps, rest and sick limits, the timer finishing, check-in notes, journal save. Test on two browsers signed in to different parent accounts to confirm live sync and that journal text stays private.
 5. Create a GitHub repo, push, and enable Pages: Settings > Pages > Deploy from a branch > `main` / root.
-6. Add `<username>.github.io` to Firebase Authentication > Settings > Authorized domains.
+6. Add `www.thurby-labs.com` to Firebase Authentication > Settings > Authorized domains.
 7. Open the Pages URL on both phones and Add to Home Screen.
 
 ## Nice to have, after it works
