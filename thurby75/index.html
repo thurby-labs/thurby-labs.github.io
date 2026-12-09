@@ -199,10 +199,14 @@ async function flush(path) {
 function persistLocal() { lsSet('t75-local', JSON.stringify({logs:S.logs, jdone:S.jdone, checkins:S.checkins, settings:S.settings, journal:S.journal})); }
 function setLog(pid, n, patch) {
   if (S.readOnly) { toast('You can view but not change this tracker.'); return; }
-  const key = pid + '_d' + n;
-  const L = Object.assign({}, getLog(pid, n), patch, {pid, day:n});
+  const key = pid + '_d' + n, prev = getLog(pid, n), before = doneCount(pid, n);
+  const L = Object.assign({}, prev, patch, {pid, day:n});
   S.logs[key] = L; save('logs/' + key, L); render();
+  bud('log', {prev, next:L, before, after:doneCount(pid, n), goal:goal(pid), stepsGoal:STEPS});
 }
+/* cat buddy (buddy.js): tell him what happened, and let him read who is here and how today is going */
+function bud(type, x) { try { window.dispatchEvent(new CustomEvent('t75', {detail:Object.assign({type}, x)})); } catch (e) {} }
+window.T75 = { state: () => { const p = S.person; if (!p) return {}; const n = todayN(), L = getLog(p, n); return {person:p, name:pname(p), done:doneCount(p, n), sick:!!L.sick}; } };
 let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
 function setSync(state, text) { const s = $('sync'); s.className = 'sync ' + state; s.lastElementChild.textContent = text; }
 
@@ -339,7 +343,7 @@ function updTimer() {
 }
 function finishTimer(done) {
   clearInterval(T.iv); $('timer').remove();
-  if (done) { const L = getLog(T.pid, T.n); if (!L.sick) setLog(T.pid, T.n, {move:true, moveNote:T.w.name + ', 30 min'}); toast('Move 30+ checked off for ' + pname(T.pid) + '.'); }
+  if (done) { const L = getLog(T.pid, T.n); if (!L.sick) setLog(T.pid, T.n, {move:true, moveNote:T.w.name + ', 30 min'}); toast('Move 30+ checked off for ' + pname(T.pid) + '.'); bud('workout'); }
   T = null;
 }
 
@@ -357,7 +361,8 @@ function vFamily() {
   <div class="card row" style="background:var(--dark);color:#fff;justify-content:space-between"><span><span class="lbl" style="color:#C9D1E2">TODAY</span><br><span class="disp" style="font-size:24px">${done} of 4 done</span></span><button class="btn y" data-act="cheer">Send a cheer</button></div>
   ${cheer}${cards}
   <p class="muted" style="margin:0">Yellow is a complete day. R is a rest day, + is a sick day, a red outline is a missed day, dotted squares are check-ins.</p>
-  <details class="card"><summary style="font-weight:700;min-height:32px">Water goals</summary><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px">${PEOPLE.map(p => `<label class="field">${p.name} (oz)<input type="number" inputmode="numeric" min="16" max="200" data-act="goal" data-id="${p.id}" value="${goal(p.id)}"></label>`).join('')}</div></details>`;
+  <details class="card"><summary style="font-weight:700;min-height:32px">Water goals</summary><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px">${PEOPLE.map(p => `<label class="field">${p.name} (oz)<input type="number" inputmode="numeric" min="16" max="200" data-act="goal" data-id="${p.id}" value="${goal(p.id)}"></label>`).join('')}</div></details>
+  <div class="card row"><span style="flex:1"><b style="font-size:15px">Cat buddy</b><br><span class="muted">The little cat who hangs out and cheers you on. This phone only.</span></span><button class="tick" data-buddy="toggle" aria-pressed="${lsGet('t75-buddy-off') !== '1'}" aria-label="Show the cat buddy">${TICK}</button></div>`;
 }
 
 /* CHECK-IN */
@@ -411,11 +416,11 @@ document.addEventListener('click', ev => {
   else if (a === 'tpause') { if (T.paused) { T.segStart += Date.now() - T.paused; T.paused = null; } else T.paused = Date.now(); drawTimer(); }
   else if (a === 'tskip') { if (T.i >= T.seg.length - 1) return finishTimer(true); T.i++; T.segStart = Date.now(); if (T.paused) T.paused = Date.now(); drawTimer(); }
   else if (a === 'tprev') { T.i = Math.max(0, T.i - 1); T.segStart = Date.now(); if (T.paused) T.paused = Date.now(); drawTimer(); }
-  else if (a === 'cheer') { if (S.readOnly) return toast('You can view but not change this tracker.'); S.cheer = {from:p, at:Date.now(), msg:CHEERS[Math.floor(Math.random() * CHEERS.length)]}; save('family/cheer', S.cheer); render(); toast('Cheer sent.'); }
+  else if (a === 'cheer') { if (S.readOnly) return toast('You can view but not change this tracker.'); S.cheer = {from:p, at:Date.now(), msg:CHEERS[Math.floor(Math.random() * CHEERS.length)]}; save('family/cheer', S.cheer); render(); toast('Cheer sent.'); bud('cheer'); }
   else if (a === 'cp') { S.cp = Number(b.dataset.d); render(); }
   else if (a === 'cpdone') { const k = 'day-' + S.cp, r = {done: !(S.checkins[k] || {}).done}; S.checkins[k] = Object.assign({}, S.checkins[k], r); save('checkins/' + k, r); render(); if (r.done) toast('Check-in finished. Enjoy the reward.'); }
-  else if (a === 'jdone') { const k = p + '_w' + weekOf(n); S.jdone[k] = !S.jdone[k]; save('journal/' + k, {pid:p, week:weekOf(n), done:S.jdone[k]}); render(); }
-  else if (a === 'jsave') { saveJournal(); const k = p + '_w' + weekOf(n); if (!S.jdone[k]) { S.jdone[k] = true; save('journal/' + k, {pid:p, week:weekOf(n), done:true}); } render(); toast('Journal saved.'); }
+  else if (a === 'jdone') { const k = p + '_w' + weekOf(n); S.jdone[k] = !S.jdone[k]; save('journal/' + k, {pid:p, week:weekOf(n), done:S.jdone[k]}); render(); if (S.jdone[k]) bud('journal'); }
+  else if (a === 'jsave') { saveJournal(); const k = p + '_w' + weekOf(n); if (!S.jdone[k]) { S.jdone[k] = true; save('journal/' + k, {pid:p, week:weekOf(n), done:true}); } render(); toast('Journal saved.'); bud('journal'); }
 });
 function saveJournal() {
   if (!uid) return;
@@ -462,5 +467,6 @@ setInterval(() => { const t = todayN(); if (t !== S.lastT) { if (S.lastT && S.da
 S.lastT = todayN();
 }
 </script>
+<script src="buddy.js" defer></script>
 </body>
 </html>
