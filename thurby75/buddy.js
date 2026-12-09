@@ -355,6 +355,7 @@ askEl.addEventListener('click', e => { const b = e.target.closest('[data-buddy]'
 let gameLoading = false;
 function openGame() {
   if (document.getElementById('bdgame') || gameLoading) return;
+  ls.set(ASKK, dayKey()); // playing counts as today's invite, so he never asks "Want to play?" right after a game
   const st = appState();
   const go = () => window.T75WaterCatch.open({
     svg: SVG, pid: st.person, name: st.name,
