@@ -9,7 +9,8 @@
 if (window.__t75buddy) return; window.__t75buddy = true;
 
 const W = 48, H = 54;                      // on-screen size of the cat box (svg viewBox 64 x 72, scale .75)
-const OFF = 't75-buddy-off', SIGNK = 't75-buddy-sign', EVEK = 't75-buddy-eve';
+const OFF = 't75-buddy-off', SIGNK = 't75-buddy-sign', EVEK = 't75-buddy-eve', ASKK = 't75-buddy-ask';
+const LOADED = Date.now();
 const START = new Date(2026, 11, 7), CPD = [14, 28, 42, 56, 70, 75];
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -24,7 +25,7 @@ const appState = () => { try { return (window.T75 && window.T75.state()) || {}; 
 /* ---------- art: an original cartoon of the family cat ----------
    fluffy white, caramel cap and back patch, dark brown ears and tail, pale blue eyes, a dark mustache spot */
 const INK = '#14213D', FUR = '#FFFFFF', CAR = '#D9A066', DRK = '#4A3228';
-const SVG = `<svg viewBox="0 -8 64 72" aria-hidden="true">
+const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -8 64 72" aria-hidden="true">
 <defs><clipPath id="bdHeadClip"><ellipse cx="32" cy="24" rx="16" ry="14"/></clipPath><clipPath id="bdBodyClip"><ellipse cx="32" cy="47" rx="14" ry="13"/></clipPath></defs>
 <g class="bd-tail"><path d="M43 57C55 60 63 51 59 40c-1.2-3.4-5.6-2.6-4.8.8C56 48 52 53 44 52z" fill="${DRK}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/></g>
 <ellipse cx="32" cy="47" rx="14" ry="13" fill="${FUR}" stroke="${INK}" stroke-width="1.4"/>
@@ -40,14 +41,14 @@ const SVG = `<svg viewBox="0 -8 64 72" aria-hidden="true">
 <ellipse cx="32" cy="24" rx="16" ry="14" fill="none" stroke="${INK}" stroke-width="1.4"/>
 <g class="bd-eyes"><ellipse cx="25" cy="24" rx="3.7" ry="4.1" fill="#A9D4F5" stroke="${INK}" stroke-width="1"/><ellipse cx="39" cy="24" rx="3.7" ry="4.1" fill="#A9D4F5" stroke="${INK}" stroke-width="1"/>
 <circle cx="25.3" cy="24.6" r="2" fill="${INK}"/><circle cx="39.3" cy="24.6" r="2" fill="${INK}"/><circle cx="26.3" cy="23" r=".9" fill="#fff"/><circle cx="40.3" cy="23" r=".9" fill="#fff"/></g>
-<g class="bd-shut" fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"><path d="M21.5 25q3.5 2.4 7 0M35.5 25q3.5 2.4 7 0"/></g>
+<g display="none" class="bd-shut" fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"><path d="M21.5 25q3.5 2.4 7 0M35.5 25q3.5 2.4 7 0"/></g>
 <ellipse cx="20.5" cy="29.5" rx="2.6" ry="1.5" fill="#F5A3B5" opacity=".55"/><ellipse cx="43.5" cy="29.5" rx="2.6" ry="1.5" fill="#F5A3B5" opacity=".55"/>
 <path d="M30.4 28.2h3.2l-1.6 1.7z" fill="#E79AA6"/>
 <path d="M28.8 31.3q3.2-1.9 6.4 0q-1 2.3-3.2 2.3t-3.2-2.3z" fill="#2A1E1A"/>
 <path d="M29.6 34.6q1.2 1.1 2.4 0q1.2 1.1 2.4 0" fill="none" stroke="${INK}" stroke-width=".9" stroke-linecap="round"/>
 <g stroke="#9AA3B5" stroke-width=".8" stroke-linecap="round"><path d="M23 30l-10-2M23 31.5l-10 1.5M41 30l10-2M41 31.5l10 1.5"/></g>
-<g class="bd-arm"><path d="M41 44q7-5 9-15" fill="none" stroke="${INK}" stroke-width="7.6" stroke-linecap="round"/><path d="M41 44q7-5 9-15" fill="none" stroke="${FUR}" stroke-width="5" stroke-linecap="round"/></g>
-<g class="bd-hat"><path d="M25.5 11.5L32-5l6.5 16.5z" fill="#FFB703" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/><path d="M28 5l7 2M29.8 0l4.4 1.3" stroke="#E5484D" stroke-width="1.6" stroke-linecap="round"/><circle cx="32" cy="-5.5" r="2.6" fill="#E5484D" stroke="${INK}" stroke-width="1"/></g>
+<g display="none" class="bd-arm"><path d="M41 44q7-5 9-15" fill="none" stroke="${INK}" stroke-width="7.6" stroke-linecap="round"/><path d="M41 44q7-5 9-15" fill="none" stroke="${FUR}" stroke-width="5" stroke-linecap="round"/></g>
+<g display="none" class="bd-hat"><path d="M25.5 11.5L32-5l6.5 16.5z" fill="#FFB703" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/><path d="M28 5l7 2M29.8 0l4.4 1.3" stroke="#E5484D" stroke-width="1.6" stroke-linecap="round"/><circle cx="32" cy="-5.5" r="2.6" fill="#E5484D" stroke="${INK}" stroke-width="1"/></g>
 </svg>`;
 
 const CSS = `
@@ -84,6 +85,11 @@ const CSS = `
 .bd-sign{width:max-content;background:#FFB703;color:#14213D;border:2px solid #14213D;border-radius:8px;padding:5px 10px;font:800 15px/1.1 'Bricolage Grotesque',Inter,sans-serif;transform-origin:50% 100%}
 .bd-sign::after{content:'';position:absolute;left:var(--sx,50%);top:100%;width:3px;height:24px;margin-left:-1.5px;background:#8A5A3C}
 .bd-bubble.on,.bd-sign.on{opacity:1;transform:none}
+.bd-ask{position:absolute;left:0;top:0;width:196px;display:none;flex-direction:column;gap:8px;pointer-events:auto;background:var(--card,#fff);color:var(--ink,#14213D);border:2px solid var(--ink,#14213D);border-radius:14px;padding:9px 10px 10px;font:700 14px/1.25 Inter,system-ui,sans-serif;text-align:center;box-shadow:0 6px 18px rgba(10,17,32,.22)}
+.bd-ask.on{display:flex}
+.bd-ask div{display:flex;gap:6px}
+.bd-ask button{flex:1;min-height:40px;border-radius:10px;border:none;font:800 14px Inter,system-ui,sans-serif;background:#FFB703;color:#14213D;cursor:pointer}
+.bd-ask button+button{background:var(--soft,#EEF1F7);color:var(--ink,#14213D)}
 .bd-z{position:absolute;font:800 13px 'Bricolage Grotesque',Inter,sans-serif;color:var(--sub,#4A5672);animation:bdZ 2s ease-out forwards}
 @keyframes bdZ{from{opacity:0;transform:translate(0,0)}25%{opacity:1}to{opacity:0;transform:translate(10px,-22px)}}
 .bd-conf{position:absolute;width:6px;height:9px;border-radius:2px;animation:bdFall 1.5s ease-in forwards}
@@ -105,8 +111,10 @@ const SAY = {
 /* ---------- DOM ---------- */
 const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
 const ov = document.createElement('div'); ov.id = 'bd'; ov.hidden = true; ov.setAttribute('aria-hidden', 'true');
-ov.innerHTML = `<div class="bd-cat"><div class="bd-pose"><div class="bd-body">${SVG}</div></div></div><div class="bd-bubble"></div><div class="bd-sign"></div>`;
+ov.innerHTML = `<div class="bd-cat"><div class="bd-pose"><div class="bd-body">${SVG}</div></div></div><div class="bd-bubble"></div><div class="bd-sign"></div><div class="bd-ask" role="dialog" aria-label="Play a game?">Want to play a game?<div><button data-buddy="yes">Yes!</button><button data-buddy="no">Not now</button></div></div>`;
 document.body.appendChild(ov);
+ov.removeAttribute('aria-hidden'); ov.querySelector('.bd-cat').setAttribute('aria-hidden', 'true'); ov.querySelector('.bd-bubble').setAttribute('aria-hidden', 'true'); ov.querySelector('.bd-sign').setAttribute('aria-hidden', 'true');
+const askEl = ov.querySelector('.bd-ask');
 const cat = ov.querySelector('.bd-cat'), poseEl = ov.querySelector('.bd-pose'), bubble = ov.querySelector('.bd-bubble'), sign = ov.querySelector('.bd-sign');
 
 /* ---------- where he can be ---------- */
@@ -182,7 +190,7 @@ async function appear(s) {
 }
 async function vanish(fast) {
   if (!cur) return;
-  const s = cur; cur = null; hideBubble(); hideSign(); wake();
+  const s = cur; cur = null; hideBubble(); hideSign(); hideAsk(); wake();
   if (isPeek(s)) setPos(hiddenOf(s), fast ? .25 : .5); else cat.style.opacity = 0;
   await sleep(fast ? 300 : 520);
 }
@@ -289,7 +297,7 @@ async function react(kind, text) {
   const P = PRIO[kind] || 1;
   if (busy && P < prio) return;
   if (ov.hidden) { pending = { kind, text, at: Date.now() }; return; }
-  const g = ++gen; busy = true; prio = P; wake();
+  const g = ++gen; hideAsk(); busy = true; prio = P; wake();
   if (!cur || cur.pose !== 'sit') {
     const s = (kind in PRIO ? spot(ledge, perch) : null) || spot(ledge, perch, peek); // sign moments want him sitting
     if (cur) await vanish(true); if (g !== gen) return;
@@ -313,6 +321,52 @@ async function react(kind, text) {
   await sleep(dur); if (g !== gen) return;
   busy = false; prio = 0; hideSign();
   schedule();
+  if (kind === 'hop' || kind === 'daydone') maybeAsk();
+}
+
+/* ---------- "Want to play a game?" ---------- */
+// At random after a check-off: at most once a day, not in the first 30 seconds, only when he's sitting.
+let aT;
+function maybeAsk() {
+  if (ov.hidden || busy || !cur || cur.pose !== 'sit' || ls.get(ASKK) === dayKey() || Date.now() - LOADED < 30000) return;
+  if (Math.random() > .4) return;
+  ls.set(ASKK, dayKey()); ++gen; busy = true; prio = 1;
+  askEl.classList.add('on'); placeAsk(); askEl.querySelector('button').focus({ preventScroll: true });
+  clearTimeout(aT); aT = setTimeout(() => endAsk(false, true), 10000);
+}
+function placeAsk() {
+  if (!cur || !askEl.classList.contains('on')) return;
+  const aw = askEl.offsetWidth, ah = askEl.offsetHeight;
+  const opts = [[cur.x + W / 2 - aw / 2, cur.y - ah - 8], [cur.x - aw - 8, cur.y + H - ah], [cur.x + W + 8, cur.y + H - ah], [cur.x + W / 2 - aw / 2, cur.y + H + 8]];
+  const fit = ([x, y]) => [Math.max(8, Math.min(VW() - aw - 8, x)), Math.max(hdrB() + 4, Math.min(tabT() - ah - 4, y))];
+  const fitted = opts.map(fit), best = fitted.find(([x, y]) => loose({ l: x, t: y, r: x + aw, b: y + ah })) || fitted[0];
+  askEl.style.left = best[0] + 'px'; askEl.style.top = best[1] + 'px';
+}
+function hideAsk() { clearTimeout(aT); askEl.classList.remove('on'); }
+function endAsk(yes, timedOut) {
+  if (!askEl.classList.contains('on')) return;
+  hideAsk(); busy = false; prio = 0;
+  if (yes) openGame(); else if (!timedOut) say('Okay! Press and hold me anytime to play.', 3000);
+  schedule();
+}
+askEl.addEventListener('click', e => { const b = e.target.closest('[data-buddy]'); if (b) endAsk(b.dataset.buddy === 'yes'); });
+
+/* ---------- Water Catch (buddy-game.js, loaded the first time someone plays) ---------- */
+let gameLoading = false;
+function openGame() {
+  if (document.getElementById('bdgame') || gameLoading) return;
+  const st = appState();
+  const go = () => window.T75WaterCatch.open({
+    svg: SVG, pid: st.person, name: st.name,
+    onScore: score => { try { if (window.T75 && window.T75.gameScore) window.T75.gameScore(score); } catch (e) {} },
+    onClose: r => { if (r && r.finished) react('hop', r.isBest ? 'New best! ' + r.score + '!' : pick(['Nice catch!', 'Good game!', 'So much water!']) + ' ' + r.score + ' points.'); }
+  });
+  if (window.T75WaterCatch) return go();
+  gameLoading = true;
+  const sc = document.createElement('script'); sc.src = 'buddy-game.js';
+  sc.onload = () => { gameLoading = false; go(); };
+  sc.onerror = () => { gameLoading = false; say('Oops, the game did not load. Try again?'); };
+  document.head.appendChild(sc);
 }
 
 /* the app's events: see bud() in index.html */
@@ -350,7 +404,7 @@ function tapCat() {
   if (taps.length >= 5) { taps = []; anim('dance', 2400); say('Dance party!'); confetti(); return; }
   anim(pick(['hop', 'spin']), 1000); say(pick(SAY.tap), 2200);
 }
-function longPress() { lastTouch = Date.now(); wake(); anim('hop', 1000); say('Games are coming soon!'); }
+function longPress() { lastTouch = Date.now(); wake(); hideBubble(); openGame(); }
 // a tap near him (but not on him) makes him scoot out of the way. Scrolls don't count: a tap ends in a click, a scroll doesn't.
 document.addEventListener('pointerdown', e => { lastTouch = Date.now(); if (napping && !cat.contains(e.target)) wake(); }, true);
 document.addEventListener('click', e => {
@@ -370,7 +424,7 @@ function follow() {
     if (cur.y < hdrB() - 10 || cur.y + H > tabT() + 10) { stepAway(); return; }
     cat.style.transition = 'opacity .3s'; cat.style.transform = tr(cur);
   } else if (cur.kind === 'ledge') { cur.y = tabT() - H + 2; cat.style.transform = tr(cur); }
-  placeBubble(); if (sign.classList.contains('on') && !placeSign()) hideSign();
+  placeBubble(); placeAsk(); if (sign.classList.contains('on') && !placeSign()) hideSign();
   clearTimeout(scrollEnd);
   scrollEnd = setTimeout(() => { strict = false; const ok = !cur || free(cur); strict = true; if (!ok) stepAway(rnd(1200, 2500)); }, 300);
 }
