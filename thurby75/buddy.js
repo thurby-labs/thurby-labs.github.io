@@ -463,6 +463,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) clear
 
 /* ---------- the on/off switch on the Family tab ---------- */
 document.addEventListener('click', e => {
+  if (e.target.closest('[data-buddy=play]')) { openGame(); return; } // Play button on the Family tab's Water Catch board
   const b = e.target.closest('[data-buddy=toggle]'); if (!b) return;
   const off = ls.get(OFF) !== '1';
   ls.set(OFF, off ? '1' : '0'); b.setAttribute('aria-pressed', String(!off));

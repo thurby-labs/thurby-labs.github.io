@@ -155,7 +155,7 @@ const pname = id => (PEOPLE.find(p => p.id === id) || {name:'Someone'}).name;
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
-const S = { logs:{}, jdone:{}, checkins:{}, settings:{}, cheer:null, journal:{}, person: null, day: todayN(), cp: null, readOnly:false, local:false };
+const S = { logs:{}, jdone:{}, checkins:{}, settings:{}, cheer:null, journal:{}, games:{}, person: null, day: todayN(), cp: null, readOnly:false, local:false };
 let db = null, uid = null, dbKnown = false, loaded = false, deferred = false;
 
 const goal = pid => Number((S.settings.goals || {})[pid]) || GOALS[pid];
@@ -196,7 +196,7 @@ async function flush(path) {
   }
   e.busy = false;
 }
-function persistLocal() { lsSet('t75-local', JSON.stringify({logs:S.logs, jdone:S.jdone, checkins:S.checkins, settings:S.settings, journal:S.journal})); }
+function persistLocal() { lsSet('t75-local', JSON.stringify({logs:S.logs, jdone:S.jdone, checkins:S.checkins, settings:S.settings, journal:S.journal, games:S.games})); }
 function setLog(pid, n, patch) {
   if (S.readOnly) { toast('You can view but not change this tracker.'); return; }
   const key = pid + '_d' + n, prev = getLog(pid, n), before = doneCount(pid, n);
@@ -206,7 +206,19 @@ function setLog(pid, n, patch) {
 }
 /* cat buddy (buddy.js): tell him what happened, and let him read who is here and how today is going */
 function bud(type, x) { try { window.dispatchEvent(new CustomEvent('t75', {detail:Object.assign({type}, x)})); } catch (e) {} }
-window.T75 = { state: () => { const p = S.person; if (!p) return {}; const n = todayN(), L = getLog(p, n); return {person:p, name:pname(p), done:doneCount(p, n), sick:!!L.sick}; } };
+window.T75 = { state: () => { const p = S.person; if (!p) return {}; const n = todayN(), L = getLog(p, n); return {person:p, name:pname(p), done:doneCount(p, n), sick:!!L.sick}; },
+  // Water Catch (buddy-game.js): after each finished round, keep the family board's best for this person
+  // (games/wc_{pid}). Also lifts a best that was only saved on this phone before the board existed.
+  gameScore: score => {
+    const p = S.person; if (!p || S.readOnly) return;
+    const k = 'wc_' + p, cloud = Number((S.games[k] || {}).best) || 0, local = Number(lsGet('t75-wc-best-' + p)) || 0;
+    const best = Math.max(Math.round(Number(score) || 0), local);
+    if (best <= cloud) return;
+    S.games[k] = {pid:p, best:Math.min(5000, best), at:Date.now()}; render();
+    // Saved on its own, not through save(): a refused game score must never flip the tracker to read-only.
+    if (S.local || !db) persistLocal(); else db.doc('games/' + k).set(S.games[k]).catch(() => {});
+  } };
+const wcBest = pid => Number((S.games['wc_' + pid] || {}).best) || 0;
 let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
 function setSync(state, text) { const s = $('sync'); s.className = 'sync ' + state; s.lastElementChild.textContent = text; }
 
@@ -361,8 +373,18 @@ function vFamily() {
   <div class="card row" style="background:var(--dark);color:#fff;justify-content:space-between"><span><span class="lbl" style="color:#C9D1E2">TODAY</span><br><span class="disp" style="font-size:24px">${done} of 4 done</span></span><button class="btn y" data-act="cheer">Send a cheer</button></div>
   ${cheer}${cards}
   <p class="muted" style="margin:0">Yellow is a complete day. R is a rest day, + is a sick day, a red outline is a missed day, dotted squares are check-ins.</p>
+  ${vGames()}
   <details class="card"><summary style="font-weight:700;min-height:32px">Water goals</summary><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px">${PEOPLE.map(p => `<label class="field">${p.name} (oz)<input type="number" inputmode="numeric" min="16" max="200" data-act="goal" data-id="${p.id}" value="${goal(p.id)}"></label>`).join('')}</div></details>
   <div class="card row"><span style="flex:1"><b style="font-size:15px">Cat buddy</b><br><span class="muted">The little cat who hangs out and cheers you on. This phone only.</span></span><button class="tick" data-buddy="toggle" aria-pressed="${lsGet('t75-buddy-off') !== '1'}" aria-label="Show the cat buddy">${TICK}</button></div>`;
+}
+
+/* Water Catch board: the cat buddy's mini game */
+function vGames() {
+  const rows = PEOPLE.map(p => ({p, b: wcBest(p.id)})).sort((a, b) => b.b - a.b);
+  const top = rows[0].b;
+  return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><span><span class="lbl">WATER CATCH</span><br><b style="font-size:17px">Family high scores</b></span><button class="btn y" data-buddy="play">Play</button></div>
+  ${rows.map((x, i) => `<div class="sb"><b>${x.p.name}</b><div class="bar"><i style="width:${top ? x.b / top * 100 : 0}%"></i></div><span>${x.b ? x.b + (x.b === top ? ' ★' : '') : 'No score'}</span></div>`).join('')}
+  <p class="muted" style="margin:0">Catch water, dodge soda. You can also press and hold the cat to play.</p></div>`;
 }
 
 /* CHECK-IN */
@@ -448,7 +470,7 @@ render();
   db = d; dbKnown = true; resolveDb();
   if (!db) {
     S.local = true; S.person = PEOPLE.some(p => p.id === lsGet('t75-person')) ? lsGet('t75-person') : 'dad'; setSync('bad', 'This device only');
-    try { const x = JSON.parse(lsGet('t75-local') || '{}'); Object.assign(S, {logs:x.logs || {}, jdone:x.jdone || {}, checkins:x.checkins || {}, settings:x.settings || {}, journal:x.journal || {}}); } catch (e) {}
+    try { const x = JSON.parse(lsGet('t75-local') || '{}'); Object.assign(S, {logs:x.logs || {}, jdone:x.jdone || {}, checkins:x.checkins || {}, settings:x.settings || {}, journal:x.journal || {}, games:x.games || {}}); } catch (e) {}
     uid = null; render(); return;
   }
   try { if (u && (await u.can('data.write')) === false) S.readOnly = true; } catch (e) {}
@@ -461,6 +483,7 @@ render();
   db.collection('checkins').onSnapshot(s => { const o = {}; s.docs.forEach(x => { o[x.id] = x.data(); }); S.checkins = o; render(); }, fail);
   db.doc('settings/family').onSnapshot(s => { S.settings = (s.exists && s.data()) || {}; render(); }, fail);
   db.doc('family/cheer').onSnapshot(s => { S.cheer = s.exists ? s.data() : null; render(); }, fail);
+  db.collection('games').onSnapshot(s => { const o = {}; s.docs.forEach(x => { o[x.id] = x.data(); }); S.games = o; render(); }, () => {});
   if (uid) db.collection('data/users/' + uid).onSnapshot(s => { const o = {}; s.docs.forEach(x => { o[x.id] = x.data(); }); S.journal = o; render(); }, () => {});
 })();
 setInterval(() => { const t = todayN(); if (t !== S.lastT) { if (S.lastT && S.day === S.lastT) S.day = t; S.lastT = t; render(); } }, 60000);
