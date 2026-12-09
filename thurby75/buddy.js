@@ -48,6 +48,9 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -8 64 72" aria-h
 <path d="M29.6 34.6q1.2 1.1 2.4 0q1.2 1.1 2.4 0" fill="none" stroke="${INK}" stroke-width=".9" stroke-linecap="round"/>
 <g stroke="#9AA3B5" stroke-width=".8" stroke-linecap="round"><path d="M23 30l-10-2M23 31.5l-10 1.5M41 30l10-2M41 31.5l10 1.5"/></g>
 <g display="none" class="bd-arm"><path d="M41 44q7-5 9-15" fill="none" stroke="${INK}" stroke-width="7.6" stroke-linecap="round"/><path d="M41 44q7-5 9-15" fill="none" stroke="${FUR}" stroke-width="5" stroke-linecap="round"/></g>
+<g display="none" class="bd-curl"><path d="M24.5 40.5l-4.5 9.5" fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M24.5 40.5l-4.5 9.5" fill="none" stroke="${FUR}" stroke-width="5.4" stroke-linecap="round"/>
+<g class="bd-fore"><rect x="12" y="58" width="16" height="2.8" rx="1.2" fill="#B8C0CF" stroke="${INK}" stroke-width=".9"/><rect x="8.6" y="54.4" width="5" height="10" rx="1.6" fill="#2E3648" stroke="${INK}" stroke-width="1"/><rect x="26.4" y="54.4" width="5" height="10" rx="1.6" fill="#2E3648" stroke="${INK}" stroke-width="1"/>
+<path d="M20 50v8" fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M20 50v8" fill="none" stroke="${FUR}" stroke-width="5.4" stroke-linecap="round"/><path d="M18.3 59.8h3.4" stroke="${INK}" stroke-width=".8" stroke-linecap="round"/></g></g>
 <g display="none" class="bd-hat"><path d="M25.5 11.5L32-5l6.5 16.5z" fill="#FFB703" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/><path d="M28 5l7 2M29.8 0l4.4 1.3" stroke="#E5484D" stroke-width="1.6" stroke-linecap="round"/><circle cx="32" cy="-5.5" r="2.6" fill="#E5484D" stroke="${INK}" stroke-width="1"/></g>
 </svg>`;
 
@@ -64,13 +67,19 @@ const CSS = `
 @keyframes bdSwish{0%,100%{transform:rotate(0)}50%{transform:rotate(-14deg)}}
 .bd-eyes{transform-box:view-box;transform-origin:32px 24px;animation:bdBlink 4.6s infinite}
 @keyframes bdBlink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
-.bd-shut,.bd-hat,.bd-arm{display:none}
+.bd-shut,.bd-hat,.bd-arm,.bd-curl{display:none}
 .bd-cat.nap .bd-eyes{display:none}.bd-cat.nap .bd-shut{display:inline}
 .bd-cat.nap .bd-body{animation:bdBreathe 2.6s ease-in-out infinite}
 @keyframes bdBreathe{50%{transform:scale(1.04,.96)}}
 .bd-cat.party .bd-hat,.bd-cat.arm .bd-arm{display:inline}
 .bd-arm{transform-box:view-box;transform-origin:41px 44px}
 .bd-cat.wave .bd-arm{animation:bdWave .35s ease-in-out 6 alternate}
+.bd-cat.curl .bd-curl{display:inline}
+.bd-fore{transform-box:view-box;transform-origin:20px 50px;transform:rotate(35deg)}
+.bd-cat.curl .bd-fore{animation:bdCurl 1.2s ease-in-out infinite}
+@keyframes bdCurl{0%,100%{transform:rotate(35deg)}42%,58%{transform:rotate(165deg)}}
+.bd-cat.curl .bd-body{animation:bdStrain 1.2s ease-in-out infinite}
+@keyframes bdStrain{0%,100%{transform:none}42%,58%{transform:scale(1.03,.97)}}
 @keyframes bdWave{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
 .bd-cat.walk .bd-body{animation:bdBob .28s ease-in-out infinite alternate}
 @keyframes bdBob{to{transform:translateY(-3px) rotate(3deg)}}
@@ -104,9 +113,13 @@ const SAY = {
   any: ['Nice!', 'One down!', 'Purr-fect!', 'Way to go!', 'Look at you go!'],
   sip: ['Slurp!', 'Sip sip!', 'Water break!'],
   tap: ['Mrrp?', 'Purr...', 'Hi!', 'Boop!', 'Meow!', 'Hehe, that tickles.'],
-  idle: ['Just checking on you.', 'Need a stretch?', 'Drink some water!', 'I believe in you!', 'Purr...', 'Mrrp.'],
+  idle: ['Just checking on you.', 'Need a stretch?', 'I believe in you!', 'Purr...', 'Mrrp.'],
   sleepy: ['Huh? I was napping.', 'Five more minutes...', 'Mrrp? Oh, hi!']
 };
+
+// "Drink more water!" joins his idle and tap lines while today's water goal is not met yet.
+const thirsty = () => { const st = appState(); return !!st.goal && !st.sick && st.water < st.goal; };
+const lines = k => thirsty() ? SAY[k].concat('Drink more water!', 'Drink more water!') : SAY[k];
 
 /* ---------- DOM ---------- */
 const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
@@ -190,7 +203,7 @@ async function appear(s) {
 }
 async function vanish(fast) {
   if (!cur) return;
-  const s = cur; cur = null; hideBubble(); hideSign(); hideAsk(); wake();
+  const s = cur; cur = null; hideBubble(); hideSign(); hideAsk(); wake(); cat.classList.remove('curl');
   if (isPeek(s)) setPos(hiddenOf(s), fast ? .25 : .5); else cat.style.opacity = 0;
   await sleep(fast ? 300 : 520);
 }
@@ -250,7 +263,7 @@ function confetti() {
 let zT;
 function wake() { if (!napping) return; napping = false; cat.classList.remove('nap'); clearInterval(zT); }
 function nap() {
-  napping = true; cat.classList.add('nap'); clearInterval(zT);
+  cat.classList.remove('curl'); napping = true; cat.classList.add('nap'); clearInterval(zT);
   zT = setInterval(() => {
     if (!cur || !napping) return;
     const z = document.createElement('span'); z.className = 'bd-z'; z.textContent = 'z';
@@ -281,8 +294,17 @@ async function roam() {
   if (cur) await vanish(); if (g !== gen) return;
   if (!s) { schedule(rnd(3000, 5000)); return; } // nowhere free right now: try again soon
   await appear(s); if (g !== gen) return;
-  if (Date.now() - lastChat > 180000 && Math.random() < .35) say(pick(SAY.idle), 2600);
+  if (Date.now() - lastChat > 180000 && Math.random() < .35) say(pick(lines('idle')), 2600);
+  if (s.pose === 'sit' && !RM.matches && Math.random() < .22) return curl(g);
   if (s.kind === 'peek') { await sleep(rnd(2400, 4000)); if (g === gen) { await vanish(); schedule(rnd(3000, 6000)); } }
+}
+// A little workout: single-arm dumbbell curls, counting his reps out loud.
+async function curl(g) {
+  cat.classList.add('curl');
+  const reps = 3 + Math.floor(Math.random() * 3);
+  for (let i = 1; i <= reps; i++) { await sleep(i === 1 ? 500 : 1200); if (g !== gen || !cur) return cat.classList.remove('curl'); say(i + (i === reps ? '!' : '...'), 1000); }
+  await sleep(700); cat.classList.remove('curl'); if (g !== gen || !cur) return;
+  anim('hop', 1000); say(pick(['Feel the burn!', 'Strong paws!', 'Arm day!', 'Phew! Your turn.']), 2400);
 }
 async function goNap() {
   const g = ++gen;
@@ -297,7 +319,7 @@ async function react(kind, text) {
   const P = PRIO[kind] || 1;
   if (busy && P < prio) return;
   if (ov.hidden) { pending = { kind, text, at: Date.now() }; return; }
-  const g = ++gen; hideAsk(); busy = true; prio = P; wake();
+  const g = ++gen; hideAsk(); busy = true; prio = P; wake(); cat.classList.remove('curl');
   if (!cur || cur.pose !== 'sit') {
     const s = (kind in PRIO ? spot(ledge, perch) : null) || spot(ledge, perch, peek); // sign moments want him sitting
     if (cur) await vanish(true); if (g !== gen) return;
@@ -403,7 +425,7 @@ function tapCat() {
   if (napping) { wake(); anim('hop', 1000); say(pick(SAY.sleepy)); schedule(); return; }
   const now = Date.now(); taps = taps.filter(t => now - t < 2000); taps.push(now);
   if (taps.length >= 5) { taps = []; anim('dance', 2400); say('Dance party!'); confetti(); return; }
-  anim(pick(['hop', 'spin']), 1000); say(pick(SAY.tap), 2200);
+  anim(pick(['hop', 'spin']), 1000); say(pick(lines('tap')), 2200);
 }
 function longPress() { lastTouch = Date.now(); wake(); hideBubble(); openGame(); }
 // a tap near him (but not on him) makes him scoot out of the way. Scrolls don't count: a tap ends in a click, a scroll doesn't.
@@ -450,7 +472,7 @@ function poll() {
   const h = shouldHide();
   if (h !== ov.hidden) {
     ov.hidden = h;
-    if (h) { ++gen; busy = false; prio = 0; wake(); cur = null; cat.style.opacity = 0; hideBubble(); hideSign(); }
+    if (h) { ++gen; busy = false; prio = 0; wake(); cat.classList.remove('curl'); cur = null; cat.style.opacity = 0; hideBubble(); hideSign(); }
     else {
       if (pending && Date.now() - pending.at < 8000) { const p = pending; pending = null; react(p.kind, p.text); }
       else if (!shownOnce) { shownOnce = true; pending = null; setTimeout(() => react('greet'), 900); }

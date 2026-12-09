@@ -206,7 +206,7 @@ function setLog(pid, n, patch) {
 }
 /* cat buddy (buddy.js): tell him what happened, and let him read who is here and how today is going */
 function bud(type, x) { try { window.dispatchEvent(new CustomEvent('t75', {detail:Object.assign({type}, x)})); } catch (e) {} }
-window.T75 = { state: () => { const p = S.person; if (!p) return {}; const n = todayN(), L = getLog(p, n); return {person:p, name:pname(p), done:doneCount(p, n), sick:!!L.sick}; },
+window.T75 = { state: () => { const p = S.person; if (!p) return {}; const n = todayN(), L = getLog(p, n); return {person:p, name:pname(p), done:doneCount(p, n), sick:!!L.sick, water:Number(L.water) || 0, goal:goal(p)}; },
   // Water Catch (buddy-game.js): after each finished round, keep the family board's best for this person
   // (games/wc_{pid}). Also lifts a best that was only saved on this phone before the board existed.
   gameScore: score => {
