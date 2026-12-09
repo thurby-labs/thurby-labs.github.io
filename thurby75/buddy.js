@@ -250,6 +250,9 @@ function nap() {
   }, 1100);
 }
 
+// He had to get out of the way (scroll, tap nearby, tab change): leave now and come back somewhere else soon.
+function stepAway(back) { ++gen; busy = false; prio = 0; vanish(true); schedule(back != null ? back : rnd(2000, 4000)); }
+
 /* ---------- idle life ---------- */
 let tick;
 function schedule(ms) { clearTimeout(tick); tick = setTimeout(onTick, ms != null ? ms : rnd(9000, 18000)); }
@@ -258,7 +261,7 @@ async function onTick() {
   if (ov.hidden || busy || napping) return;
   const st = appState(), h = new Date().getHours();
   if (h >= 19 && h < 22 && st.done < 5 && !st.sick && ls.get(EVEK) !== dayKey()) { ls.set(EVEK, dayKey()); return react('evening'); }
-  if (RM.matches) { if (!cur) { const s = ledge(); if (s) await appear(s); } return; }
+  if (RM.matches) { if (!cur) { const s = spot(ledge, peek); if (s) await appear(s); } return; }
   if (Date.now() - lastTouch > 60000) return goNap();
   roam();
 }
@@ -266,11 +269,12 @@ async function roam() {
   const g = ++gen, r = Math.random();
   if (cur && cur.kind === 'ledge' && r < .3) { const s = ledge(); if (s) return walkTo(s); }
   const order = r < .4 ? [peek, perch, ledge] : r < .65 ? [perch, peek, ledge] : r < .88 ? [ledge, peek] : [hang, peek];
-  let s = null; for (const f of order) { s = f(); if (s) break; }
-  if (cur) await vanish(); if (g !== gen || !s) return;
+  const s = spot(...order, peek, ledge);
+  if (cur) await vanish(); if (g !== gen) return;
+  if (!s) { schedule(rnd(3000, 5000)); return; } // nowhere free right now: try again soon
   await appear(s); if (g !== gen) return;
   if (Date.now() - lastChat > 180000 && Math.random() < .35) say(pick(SAY.idle), 2600);
-  if (s.kind === 'peek') { await sleep(rnd(2400, 4000)); if (g === gen) await vanish(); }
+  if (s.kind === 'peek') { await sleep(rnd(2400, 4000)); if (g === gen) { await vanish(); schedule(rnd(3000, 6000)); } }
 }
 async function goNap() {
   const g = ++gen;
@@ -347,13 +351,12 @@ function tapCat() {
   anim(pick(['hop', 'spin']), 1000); say(pick(SAY.tap), 2200);
 }
 function longPress() { lastTouch = Date.now(); wake(); anim('hop', 1000); say('Games are coming soon!'); }
-// a finger landing near him (but not on him) makes him scoot out of the way
-document.addEventListener('pointerdown', e => {
-  lastTouch = Date.now();
-  if (cat.contains(e.target) || !cur) return;
+// a tap near him (but not on him) makes him scoot out of the way. Scrolls don't count: a tap ends in a click, a scroll doesn't.
+document.addEventListener('pointerdown', e => { lastTouch = Date.now(); if (napping && !cat.contains(e.target)) wake(); }, true);
+document.addEventListener('click', e => {
+  if (!cur || cat.contains(e.target) || e.target.closest('[data-buddy]')) return;
   const r = cat.getBoundingClientRect();
-  if (Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < 64) { ++gen; busy = false; prio = 0; vanish(true); schedule(); }
-  else if (napping) wake();
+  if (Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < 64) stepAway();
 }, true);
 
 /* ---------- following the page ---------- */
@@ -362,19 +365,19 @@ function follow() {
   raf = 0; if (!cur) return;
   if (cur.kind === 'perch') {
     const c = cards()[cur.idx];
-    if (!c) { ++gen; busy = false; vanish(true); return; }
+    if (!c) { stepAway(); return; }
     const r = c.getBoundingClientRect(); cur.x = r.left + cur.dx; cur.y = r.top - H + 8;
-    if (cur.y < hdrB() - 10 || cur.y + H > tabT() + 10) { ++gen; busy = false; vanish(true); return; }
+    if (cur.y < hdrB() - 10 || cur.y + H > tabT() + 10) { stepAway(); return; }
     cat.style.transition = 'opacity .3s'; cat.style.transform = tr(cur);
   } else if (cur.kind === 'ledge') { cur.y = tabT() - H + 2; cat.style.transform = tr(cur); }
   placeBubble(); if (sign.classList.contains('on') && !placeSign()) hideSign();
   clearTimeout(scrollEnd);
-  scrollEnd = setTimeout(() => { strict = false; const ok = !cur || free(cur); strict = true; if (!ok) { ++gen; busy = false; prio = 0; vanish(true); } }, 300);
+  scrollEnd = setTimeout(() => { strict = false; const ok = !cur || free(cur); strict = true; if (!ok) stepAway(rnd(1200, 2500)); }, 300);
 }
 const later = () => { if (!raf) raf = requestAnimationFrame(follow); };
 addEventListener('scroll', later, { passive: true });
 addEventListener('resize', later);
-addEventListener('hashchange', () => { if (cur && cur.kind === 'perch') { ++gen; busy = false; vanish(true); } });
+addEventListener('hashchange', () => { if (cur && cur.kind === 'perch') stepAway(rnd(1200, 2500)); });
 const view = document.getElementById('view');
 if (view) new MutationObserver(later).observe(view, { childList: true, subtree: true });
 
