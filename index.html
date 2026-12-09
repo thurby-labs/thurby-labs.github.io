@@ -7,13 +7,88 @@
 <meta name="theme-color" content="#1E1E1E">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
-  html, body { margin: 0; height: 100%; background: #1E1E1E; }
+  :root { --green: #52F400; --bg: #1E1E1E; }
+  html, body { margin: 0; height: 100%; background: var(--bg); }
   body { display: flex; align-items: center; justify-content: center; }
-  img { display: block; width: min(512px, 80vw, calc(80vh * 984 / 1119)); height: auto; }
+  main { display: flex; flex-direction: column; align-items: center; gap: clamp(16px, 3.5vh, 32px); }
+  main img { display: block; width: min(480px, 78vw, calc(68vh * 984 / 1119)); height: auto; }
+
+  .play {
+    font: 12px/1 "Press Start 2P", ui-monospace, monospace;
+    letter-spacing: 1px;
+    color: var(--green); background: #0A0A0A;
+    border: 3px solid var(--green); border-radius: 8px;
+    padding: 14px 20px; cursor: pointer;
+    box-shadow: 0 0 0 3px #0A0A0A, 0 0 18px rgba(82, 244, 0, .35);
+    transition: background .12s, color .12s, transform .08s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .play:hover, .play:focus-visible { background: var(--green); color: #0A0A0A; outline: none; }
+  .play:active { transform: translateY(2px); }
+
+  /* Game window: a small handheld screen on desktop, full screen on phones */
+  .sh-overlay {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, .62);
+    -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  }
+  .sh-overlay[hidden] { display: none; }
+  .sh-window {
+    width: min(380px, 92vw, calc((88vh - 40px) * 2 / 3));
+    background: #0A0A0A;
+    border: 3px solid var(--green); border-radius: 12px; overflow: hidden;
+    box-shadow: 0 0 0 4px #0A0A0A, 0 0 40px rgba(82, 244, 0, .3);
+    display: flex; flex-direction: column;
+  }
+  .sh-bar {
+    height: 40px; flex: none; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 6px 0 14px; border-bottom: 3px solid var(--green);
+    font: 10px/1 "Press Start 2P", ui-monospace, monospace; color: var(--green); letter-spacing: 1px;
+  }
+  .sh-close {
+    width: 32px; height: 32px; border: 0; border-radius: 6px; cursor: pointer;
+    background: transparent; color: #F2F7F2; font: 16px/1 "Press Start 2P", monospace;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sh-close:hover, .sh-close:focus-visible { background: var(--green); color: #0A0A0A; outline: none; }
+  #sh-canvas {
+    display: block; width: 100%; aspect-ratio: 2 / 3;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    outline: none; cursor: pointer;
+  }
+  @media (max-width: 600px) {
+    .sh-overlay { background: #0A0A0A; }
+    .sh-window {
+      width: 100%; height: 100%; height: 100dvh; border: 0; border-radius: 0; box-shadow: none;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      box-sizing: border-box;
+    }
+    #sh-canvas { flex: 1; min-height: 0; aspect-ratio: auto; }
+  }
 </style>
 </head>
 <body>
-  <img src="/assets/thurby-labs-badge.gif" alt="Thurby Labs" width="984" height="1119">
+  <main>
+    <img src="/assets/thurby-labs-badge.gif" alt="Thurby Labs" width="984" height="1119">
+    <button class="play" id="sh-play" type="button">&#9654; PLAY SUMMIT HOP</button>
+  </main>
+
+  <div class="sh-overlay" id="sh-overlay" hidden>
+    <div class="sh-window" role="dialog" aria-modal="true" aria-label="Summit Hop mini game">
+      <div class="sh-bar">
+        <span>SUMMIT HOP</span>
+        <button class="sh-close" id="sh-close" type="button" aria-label="Close game">&#10005;</button>
+      </div>
+      <canvas id="sh-canvas" tabindex="0" aria-label="Game screen. Use left and right arrow keys, or tap the left and right sides, to steer the climber."></canvas>
+    </div>
+  </div>
+
+  <script src="/assets/summit-hop.js" defer></script>
 </body>
 </html>
