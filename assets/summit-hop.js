@@ -300,7 +300,7 @@
       text('SUMMIT', W / 2, cy - 58, 22, WHITE);
       text('HOP', W / 2, cy - 28, 22, GREEN);
       text('Climb high. Outrun the fog.', W / 2, cy + 6, 7, WHITE);
-      text(isTouch ? 'Hold left / right side' : '← →  or  A D  to steer', W / 2, cy + 30, 7, '#9aa39a');
+      text(isTouch ? 'Slide or hold left / right' : '← →  or  A D  to steer', W / 2, cy + 30, 7, '#9aa39a');
       text('Green flasks = big jump', W / 2, cy + 48, 7, '#9aa39a');
       if (blink(t)) text(isTouch ? 'TAP TO START' : 'PRESS SPACE', W / 2, cy + 78, 10, GREEN);
       if (best) text('BEST ' + best + 'M', W / 2, cy + 120, 8, GREEN);
@@ -322,22 +322,35 @@
   }
 
   /* ---------- input ---------- */
+  /* Touch steering: hold a side of the screen, or slide. A finger that has not moved
+     steers toward its half of the screen. Once it slides, the direction of the slide
+     wins, joystick-style: an anchor trails the finger by up to DRAG px, so reversing
+     a slide flips direction within a few px wherever the finger is on screen. */
+  const DRAG = 18, DEAD = 6;   // CSS px
   function touchDir() {
     let d = 0;
-    for (const v of pointers.values()) d = v;   // most recent finger wins
+    for (const t of pointers.values()) d = t.dir;   // most recent finger wins
     return d;
   }
-  function pointerSide(e) {
-    const r = canvas.getBoundingClientRect();
-    return e.clientX - r.left < r.width / 2 ? -1 : 1;
-  }
+  function pointerX(e) { return e.clientX - canvas.getBoundingClientRect().left; }
   canvas.addEventListener('pointerdown', e => {
     e.preventDefault();
-    if (state !== 'play') { start(); return; }
-    pointers.set(e.pointerId, pointerSide(e));
+    if (state !== 'play') start();
+    if (state !== 'play') return;               // still on the title / game-over screen
+    const x = pointerX(e);
+    const side = x < canvas.getBoundingClientRect().width / 2 ? -1 : 1;
+    pointers.set(e.pointerId, { downX: x, anchor: x, slid: false, dir: side });
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   });
-  canvas.addEventListener('pointermove', e => { if (pointers.has(e.pointerId)) pointers.set(e.pointerId, pointerSide(e)); });
+  canvas.addEventListener('pointermove', e => {
+    const t = pointers.get(e.pointerId);
+    if (!t) return;
+    const x = pointerX(e);
+    let dx = x - t.anchor;
+    if (dx > DRAG) { t.anchor = x - DRAG; dx = DRAG; } else if (dx < -DRAG) { t.anchor = x + DRAG; dx = -DRAG; }
+    if (!t.slid && Math.abs(x - t.downX) > DEAD) t.slid = true;
+    if (t.slid) t.dir = dx > DEAD ? 1 : dx < -DEAD ? -1 : 0;
+  });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => canvas.addEventListener(n, e => pointers.delete(e.pointerId)));
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
